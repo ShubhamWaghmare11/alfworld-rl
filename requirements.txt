@@ -1,0 +1,6 @@
+alfworld
+vllm
+transformers
+pandas
+pyyaml
+wandb

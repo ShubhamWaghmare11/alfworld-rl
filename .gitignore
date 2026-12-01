@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+alfworld_data/
+*.partial
+wandb/
+checkpoints/
+.env
