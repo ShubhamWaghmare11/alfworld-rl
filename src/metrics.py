@@ -1,9 +1,8 @@
-"""Summary metrics for a list of game results (as saved by src.eval)."""
 from collections import defaultdict
 
 
 def location_loops(game):
-    """Invalid 'go to X' while already standing at X (the main baseline failure)."""
+    # invalid "go to X" while already at X
     loc, n = None, 0
     for s in game["trajectory"]:
         a = s["action"] or ""
@@ -45,12 +44,12 @@ def summarize(results):
 def print_summary(s, title=""):
     if title:
         print(title)
-    print(f"Success rate:        {s['success']:.1%}  ({round(s['success'] * s['games'])}/{s['games']})")
-    print(f"Avg steps per game:  {s['avg_steps']:.1f}")
-    print(f"Invalid-action rate: {s['invalid_rate']:.1%}")
-    print(f"Loose-format rate:   {s['loose_rate']:.1%}")
-    print(f"Repeat rate:         {s['repeat_rate']:.1%}")
-    print(f"Location loops/game: {s['location_loops_per_game']:.1f}")
+    print(f"success        {s['success']:.1%}  ({round(s['success'] * s['games'])}/{s['games']})")
+    print(f"avg steps      {s['avg_steps']:.1f}")
+    print(f"invalid        {s['invalid_rate']:.1%}")
+    print(f"loose format   {s['loose_rate']:.1%}")
+    print(f"repeat         {s['repeat_rate']:.1%}")
+    print(f"loops/game     {s['location_loops_per_game']:.1f}")
     for k, v in s.items():
         if k.startswith("success/"):
             print(f"  {k[8:]:24s} {v:.1%}")

@@ -1,9 +1,6 @@
-"""Turn the model's text into an ALFWorld command.
-
-Statuses: ok (proper <action> tag, valid), loose (valid command, wrong format),
-not_in_list (a command that isn't valid right now), no_tag (no action found).
-"""
 import re
+
+# status: ok | loose (valid action, bad format) | not_in_list | no_tag
 
 
 def clean(a):

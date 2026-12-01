@@ -1,9 +1,7 @@
-"""Evaluate a model on ALFWorld, many games in parallel.
-
-Example:
-    python -m src.eval --model Qwen/Qwen2.5-1.5B-Instruct --run_name qwen25_1p5b_0shot
-    python -m src.eval --model Qwen/Qwen2.5-1.5B-Instruct --run_name qwen25_1p5b_2shot --n_shots 2
-    python -m src.eval --backend random --run_name pipeline_test --max_steps 3   # no GPU needed
+"""
+python -m src.eval --run_name qwen25_1p5b_0shot
+python -m src.eval --run_name qwen25_1p5b_2shot --n_shots 2
+python -m src.eval --backend random --run_name test --max_steps 3
 """
 import argparse
 import json
@@ -19,8 +17,6 @@ from .prompts import make_messages, render_examples
 
 def run_eval(policy_batch, split="unseen", batch_size=16, max_steps=50, k=3, n_shots=0, log=print,
              checkpoint_path=None):
-    """Plays every game of the split once. Returns a list of per-game results with full trajectories.
-    If checkpoint_path is set, the results so far are written there after every finished batch."""
     env, n_games = make_env(split, batch_size)
     results, seen = [], set()
     while len(results) < n_games:
@@ -29,7 +25,7 @@ def run_eval(policy_batch, split="unseen", batch_size=16, max_steps=50, k=3, n_s
         games = []
         for b in range(B):
             gf = info["extra.gamefile"][b]
-            dup = gf in seen               # the env cycles; skip games we already played
+            dup = gf in seen  # env cycles through games, skip repeats
             seen.add(gf)
             games.append({"gamefile": gf, "task": re.search(r"Your task is to: (.*)", obs[b]).group(1).strip(),
                           "type": task_type(gf), "obs": obs[b], "history": [], "trajectory": [],
@@ -77,7 +73,7 @@ def run_eval(policy_batch, split="unseen", batch_size=16, max_steps=50, k=3, n_s
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(usage=__doc__)
     p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
     p.add_argument("--run_name", required=True)
     p.add_argument("--backend", default="auto", choices=["auto", "vllm", "transformers", "random"])
@@ -87,12 +83,12 @@ def main():
     p.add_argument("--max_steps", type=int, default=50)
     p.add_argument("--history_k", type=int, default=3)
     p.add_argument("--max_new_tokens", type=int, default=384)
-    p.add_argument("--temperature", type=float, default=0.0, help="0 = greedy")
-    p.add_argument("--no_prefill_think", action="store_true", help="don't start replies with <think> (MiniCPM5)")
-    p.add_argument("--template_kw", default="{}", help='JSON, e.g. \'{"enable_thinking": false}\' for MiniCPM5')
+    p.add_argument("--temperature", type=float, default=0.0)
+    p.add_argument("--no_prefill_think", action="store_true")
+    p.add_argument("--template_kw", default="{}")
     p.add_argument("--repetition_penalty", type=float, default=1.0)
     p.add_argument("--out_dir", default="results/baselines")
-    p.add_argument("--wandb", action="store_true", help="log the summary to Weights & Biases (project alfworld-rl)")
+    p.add_argument("--wandb", action="store_true")
     args = p.parse_args()
 
     from .policy import load_policy
@@ -100,7 +96,7 @@ def main():
                                         template_kw=json.loads(args.template_kw),
                                         repetition_penalty=args.repetition_penalty,
                                         max_new_tokens=args.max_new_tokens, temperature=args.temperature)
-    print("Backend:", backend)
+    print("backend:", backend)
 
     os.makedirs(args.out_dir, exist_ok=True)
     out_path = os.path.join(args.out_dir, f"{args.run_name}.json")
@@ -117,7 +113,7 @@ def main():
     if os.path.exists(out_path + ".partial"):
         os.remove(out_path + ".partial")
     print_summary(summary, f"\n{args.run_name} ({args.model}), {minutes:.1f} min")
-    print("Saved", out_path)
+    print("saved", out_path)
 
     if args.wandb:
         import wandb

@@ -1,4 +1,3 @@
-"""ALFWorld setup: the Python 3.13 TextWorld fix, environment creation, task types."""
 import os
 import yaml
 
@@ -11,7 +10,7 @@ DEFAULT_CONFIG = os.path.join(os.path.dirname(__file__), "..", "configs", "alfwo
 
 
 def patch_textworld():
-    """Python 3.13 changed locals(); TextWorld's template eval relied on the old behaviour."""
+    # textworld's text generation breaks on python 3.13 (locals() change)
     from textworld.envs.pddl import textgen
 
     def _derive_fixed(self, context=None):
@@ -28,7 +27,6 @@ def load_config(path=DEFAULT_CONFIG):
 
 
 def make_env(split="unseen", batch_size=1, config_path=DEFAULT_CONFIG):
-    """Returns (env, n_games). split: 'unseen' (valid_unseen, 134 games), 'seen' or 'train'."""
     patch_textworld()
     from alfworld.agents.environment import get_environment
     tw = get_environment("AlfredTWEnv")(load_config(config_path), train_eval=SPLITS[split])

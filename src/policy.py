@@ -1,7 +1,3 @@
-"""Policies: a function that takes a list of chat-message lists and returns one text per list.
-
-Backends: vLLM (fast, batched), transformers (fallback), random (no GPU, for testing the pipeline).
-"""
 import random
 import re
 
@@ -15,7 +11,6 @@ def _prompts(msgs_list, tok, prefill_think, template_kw):
 
 
 def random_policy():
-    """Picks a random valid action. Useful to test the whole pipeline without a GPU."""
     def policy_batch(msgs_list):
         texts = []
         for m in msgs_list:
@@ -27,13 +22,12 @@ def random_policy():
 
 def load_policy(model, backend="auto", prefill_think=True, template_kw=None, repetition_penalty=1.0,
                 max_new_tokens=384, temperature=0.0, max_model_len=8192, gpu_memory_utilization=0.85):
-    """Returns (policy_batch, backend_name). temperature=0 means greedy."""
     template_kw = template_kw or {}
     if backend == "random":
         return random_policy(), "random"
 
     import torch
-    dtype = "bfloat16" if torch.cuda.get_device_capability()[0] >= 8 else "float16"   # T4 has no proper bf16
+    dtype = "bfloat16" if torch.cuda.get_device_capability()[0] >= 8 else "float16"  # no bf16 on T4
     prefix = "<think>" if prefill_think else ""
 
     if backend in ("auto", "vllm"):
@@ -59,7 +53,7 @@ def load_policy(model, backend="auto", prefill_think=True, template_kw=None, rep
         except Exception as e:
             if backend == "vllm":
                 raise
-            print("vLLM not usable, falling back to transformers:", repr(e)[:200])
+            print("vllm failed, using transformers:", repr(e)[:200])
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from transformers.utils import logging

@@ -1,4 +1,4 @@
-"""Print a comparison table of every saved run.  Usage: python scripts/compare_runs.py [results/baselines]"""
+# python scripts/compare_runs.py [results/baselines]
 import glob
 import json
 import os
@@ -11,8 +11,7 @@ folder = sys.argv[1] if len(sys.argv) > 1 else "results/baselines"
 rows = []
 for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
     run = json.load(open(path))
-    s = summarize(run["results"])
-    rows.append((run["run_name"], s))
+    rows.append((run["run_name"], summarize(run["results"])))
 
 print(f"{'run':30s} {'success':>8s} {'invalid':>8s} {'repeat':>8s} {'loops/game':>11s} {'steps':>6s}")
 for name, s in rows:

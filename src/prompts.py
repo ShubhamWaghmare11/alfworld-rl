@@ -1,4 +1,3 @@
-"""Prompt building: system prompt, format rules, history window, optional few-shot examples."""
 import json
 import os
 import re
@@ -15,13 +14,12 @@ Example of the format:
 <think>I need to find an egg. Eggs are usually kept in the fridge, so I will check there first.</think>
 <action>go to fridge 1</action>"""
 
-# expert games from the ALFWorld *train* split, 2 per task type
+# expert games from the train split, 2 per task type
 with open(os.path.join(os.path.dirname(__file__), "data", "fewshot_examples.json")) as f:
     EXAMPLES = json.load(f)
 
 
 def thought_for(action, held):
-    """Template thought for an expert action. Returns (thought, object now held)."""
     if action == "look":
         return "Let me look around first.", held
     if m := re.match(r"go to (.+)", action):
@@ -67,7 +65,7 @@ def make_messages(task, history, obs, valid, step, max_steps, k=3, examples=""):
         lines.append(f"Your last {len(recent)} steps (oldest first):")
         for i, (a, o) in enumerate(recent):
             lines.append(f"> {a}")
-            if i < len(recent) - 1:          # the newest result is shown below as the current observation
+            if i < len(recent) - 1:  # last obs goes under "Current observation"
                 lines.append(o)
         lines.append("")
     lines.append(f"Current observation: {obs}")
