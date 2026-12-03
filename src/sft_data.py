@@ -15,6 +15,7 @@ NUM_RUN = re.compile(r"\b([a-z]+) (\d+(?:\s*(?:,\s*and|,\s*or|,|and|or|to|throug
 RANGE = re.compile(r"(\d+)\s*(?:to|through|-)\s*(\d+)")
 CLAIM = re.compile(r"\b(checked|searched|looked (?:in|at|on|through)|been to|visited|ruled out|went to)\b")
 CLAIM_END = re.compile(r"\b(so|but|then|next|now|since|because|which|where)\b|;")
+NEGATED = re.compile(r"(n't|\bnot|\bnever)\s+(yet\s+|already\s+)?$")
 
 
 def load_jsonl(path):
@@ -78,7 +79,7 @@ def claimed_checked(thought, vocab, places):
     out = set()
     for sent in re.split(r"(?<=[.!?])\s+", thought.lower()):
         m = CLAIM.search(sent)
-        if not m:
+        if not m or NEGATED.search(sent[: m.start()]):
             continue
         span = sent[m.end():]
         end = CLAIM_END.search(span)
