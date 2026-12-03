@@ -26,10 +26,13 @@ def load_config(path=DEFAULT_CONFIG):
         return yaml.safe_load(f)
 
 
-def make_env(split="unseen", batch_size=1, config_path=DEFAULT_CONFIG):
+def make_env(split="unseen", batch_size=1, config_path=DEFAULT_CONFIG, max_episode_steps=50):
     patch_textworld()
     from alfworld.agents.environment import get_environment
-    tw = get_environment("AlfredTWEnv")(load_config(config_path), train_eval=SPLITS[split])
+    config = load_config(config_path)
+    config["rl"]["training"]["max_nb_steps_per_episode"] = max_episode_steps
+    config["dagger"]["training"]["max_nb_steps_per_episode"] = max_episode_steps
+    tw = get_environment("AlfredTWEnv")(config, train_eval=SPLITS[split])
     return tw.init_env(batch_size=batch_size), tw.num_games
 
 
