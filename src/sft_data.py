@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 
+from .labels import keep_game, target
 from .prompts import make_messages
 
 ENTITY = re.compile(r"\b([a-z]+) (\d+)\b")
@@ -60,7 +61,7 @@ def seen_entities(game, i):
     parts = [game["task"], game["first_obs"]]
     for s in game["steps"][:i]:
         parts += [s["action"], s["next_obs"]]
-    parts += [game["steps"][i]["obs"], game["steps"][i]["action"]]
+    parts += [game["steps"][i]["obs"], target(game["steps"][i])]
     return {f"{w} {n}" for w, n in ENTITY.findall(" ".join(parts).lower())}
 
 
@@ -105,8 +106,7 @@ def is_val(gamefile, frac):
 
 
 def load_games(expert_path, max_steps=50):
-    games = [g for g in load_jsonl(expert_path)
-             if g["won"] and not any(s["action"] == "help" for s in g["steps"])]
+    games = [g for g in load_jsonl(expert_path) if keep_game(g)]
     return games, [g for g in games if len(g["steps"]) <= max_steps]
 
 
@@ -134,7 +134,7 @@ def build(expert_path, rationale_path, max_steps=50, history_k=3, val_frac=0.05)
             "gamefile": gf, "step": i, "type": g["type"],
             "split": "val" if is_val(gf, val_frac) else "train",
             "prompt": make_messages(g["task"], history, s["obs"], s["valid"], i, max_steps, history_k),
-            "target": f"<think>{thought}</think><action>{s['action']}</action>",
+            "target": f"<think>{thought}</think><action>{target(s)}</action>",
         })
     rows.sort(key=lambda r: (r["gamefile"], r["step"]))
     stats = {"games_won_no_help": n_all, "games_kept": len(games), "thoughts": len(thoughts),

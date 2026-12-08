@@ -9,6 +9,8 @@ import random
 import re
 import time
 
+from .labels import is_target, keep_game, target
+
 SYSTEM = """You write the inner reasoning of an agent doing a household task in a text game.
 You get everything the agent has seen so far and the exact action it takes next.
 Write the agent's thought just before that action: 1 to 3 short sentences, first person, plain words.
@@ -37,7 +39,7 @@ def visible_text(game, i):
     parts = [game["task"], game["first_obs"]]
     for s in game["steps"][:i]:
         parts += [s["action"], s["next_obs"]]
-    parts += [game["steps"][i]["obs"], game["steps"][i]["action"]]
+    parts += [game["steps"][i]["obs"], target(game["steps"][i])]
     return " ".join(parts).lower()
 
 
@@ -56,7 +58,7 @@ def teacher_messages(game, i, strict=False):
             lines.append(" ".join(s["next_obs"].split()))
         lines.append("")
     lines.append(f"Current observation: {' '.join(game['steps'][i]['obs'].split())}")
-    lines.append(f"Next action: {game['steps'][i]['action']}")
+    lines.append(f"Next action: {target(game['steps'][i])}")
     if strict:
         lines.append("\nImportant: mention only objects and places that appear above.")
     lines.append("\nThought:")
@@ -152,13 +154,10 @@ def main():
     hub.pull(out_name, args.out)
     hub.push(args.inp, os.path.basename(args.inp))
 
-    games = [g for g in load_jsonl(args.inp)
-             if g.get("won", True) and not any(st["action"] == "help" for st in g["steps"])][: args.max_games]
+    games = [g for g in load_jsonl(args.inp) if keep_game(g)][: args.max_games]
     by_file = {g["gamefile"]: g for g in games}
     done = {(r["gamefile"], r["step"]) for r in load_jsonl(args.out)}
-    # mid-game look / inventory steps are not used as SFT targets, so no thought is needed
-    targets = [(g["gamefile"], i) for g in games for i, st in enumerate(g["steps"])
-               if i == 0 or st["action"] not in ("look", "inventory")]
+    targets = [(g["gamefile"], i) for g in games for i, st in enumerate(g["steps"]) if is_target(i, st)]
     todo = [t for t in targets if t not in done]
     total = len(targets)
     print(f"{len(games)} games, {total} steps, {len(done)} done, {len(todo)} to go")
@@ -166,7 +165,7 @@ def main():
     run = None
     if args.wandb:
         import wandb
-        run = wandb.init(project="alfworld-rl", name=f"rationales_{out_name.split('.')[0]}", job_type="data",
+        run = wandb.init(project="alfworld-rl", name=out_name.split('.')[0], job_type="data",
                          config=vars(args))
 
     gen = make_generator(args.teacher, args.temperature, args.max_tokens, args.dry_run)
