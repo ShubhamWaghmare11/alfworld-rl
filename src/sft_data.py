@@ -7,7 +7,7 @@ import hashlib
 import json
 import re
 
-from .labels import keep_game, target
+from .labels import is_target, keep_game, target
 from .prompts import make_messages
 
 ENTITY = re.compile(r"\b([a-z]+) (\d+)\b")
@@ -122,6 +122,9 @@ def build(expert_path, rationale_path, max_steps=50, history_k=3, val_frac=0.05)
         g = by_file.get(gf)
         if g is None:
             dropped["long_game"] += 1
+            continue
+        if not is_target(i, g["steps"][i]):
+            dropped["no_target"] += 1
             continue
         thought = " ".join(thought.split(" > ")[0].split())
         reason = check(thought, g, i, objects, places)
