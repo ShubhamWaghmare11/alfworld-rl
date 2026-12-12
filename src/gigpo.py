@@ -249,25 +249,37 @@ def save_state(model, opt, it, path):
 
 
 def check_sync(gen, model, ref, tok, device):
-    # push deliberately broken weights into vllm, then check vllm's log-probs follow the broken model and not
-    # the original one. without this a failed weight swap is silent: training would continue on stale samples.
-    msgs = [{"role": "user", "content": "Your task is to: put a mug in the fridge."}]
-    prompt = tok(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True) + PREFILL,
-                 add_special_tokens=False)["input_ids"]
+    # without this a failed weight swap is silent: training would continue on samples from the old model.
+    # 1. same weights in both: the normal bf16 vllm vs pytorch gap
+    # 2. nudge every weight by 1% of its spread, push to vllm: vllm should follow the nudged model,
+    #    about as closely as in 1, and clearly not the original one
+    pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
+    tasks = ["put a mug in the fridge.", "find two pencil and put them in desk.",
+             "heat some egg and put it in countertop.", "look at bowl under the desklamp."]
+    prompts = [tok(tok.apply_chat_template([{"role": "user", "content": f"Your task is to: {t}"}], tokenize=False,
+                                           add_generation_prompt=True) + PREFILL, add_special_tokens=False)["input_ids"]
+               for t in tasks]
+
+    def gap(m):
+        outs = gen.generate(prompts)
+        s = [{"prompt": p, "resp": r} for p, (r, _) in zip(prompts, outs)]
+        fill_logps(m, s, "lp", pad, device, 8192)
+        n = sum(len(x["resp"]) for x in s)
+        return sum(abs(x["lp"].sum().item() - sum(lp)) for x, (_, lp) in zip(s, outs)) / n, outs, s
+
+    base, _, _ = gap(model)
     with torch.no_grad():
         for prm in model.parameters():
-            prm.add_(torch.randn_like(prm) * 0.02)
+            prm.add_(torch.randn_like(prm) * prm.std() * 0.01)
     gen.load(model)
-    resp, lp = gen.generate([prompt])[0]
-    s = [{"prompt": prompt, "resp": resp}]
-    fill_logps(model, s, "new", tok.pad_token_id or tok.eos_token_id, device, 8192)
-    fill_logps(ref, s, "old", tok.pad_token_id or tok.eos_token_id, device, 8192)
-    gap_new = abs(s[0]["new"].sum().item() - sum(lp)) / len(resp)
-    gap_old = abs(s[0]["old"].sum().item() - sum(lp)) / len(resp)
+    new, outs, s = gap(model)
+    fill_logps(ref, s, "ref", pad, device, 8192)
+    old = sum(abs(x["ref"].sum().item() - sum(lp)) for x, (_, lp) in zip(s, outs)) / sum(len(x["resp"]) for x in s)
     model.load_state_dict({k: v.to(torch.float32) for k, v in ref.state_dict().items()})
     gen.load(model)
-    print(f"sync check: per-token gap to updated model {gap_new:.4f}, to original model {gap_old:.4f}", flush=True)
-    assert gap_new < gap_old / 3, "vllm did not pick up the new weights"
+    print(f"sync check (per-token log-prob gap): same weights {base:.4f} | nudged model {new:.4f} | "
+          f"original model {old:.4f}", flush=True)
+    assert new < old / 2 and new < 3 * base + 0.05, "vllm did not pick up the new weights"
 
 
 # ---------------------------------------------------------------- main
