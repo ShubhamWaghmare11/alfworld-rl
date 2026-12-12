@@ -2,31 +2,61 @@
 
 RL fine-tuning of Qwen2.5-1.5B-Instruct as a household agent in ALFWorld (GRPO / GiGPO, written from scratch), plus analysis of what changes inside the model.
 
-## Baselines
+All numbers: valid_unseen (134 games, rooms never seen in training), greedy decoding, 50-step limit.
 
-valid_unseen, 134 games, greedy.
+## Results so far
 
-| run | success | invalid | repeat | loops/game |
-|---|---|---|---|---|
-| zero-shot | 3.0% | 35.0% | 51.9% | 10.4 |
-| 2-shot | 0.0% | 75.7% | 82.8% | 31.7 |
+| run | success | invalid | repeat | loops/game | avg steps |
+|---|---|---|---|---|---|
+| zero-shot | 3.0% | 35.0% | 51.9% | 10.4 | 49.0 |
+| 2-shot | 0.0% | 75.7% | 82.8% | 31.7 | 50.0 |
+| SFT, history 3 | 91.8% | 1.0% | 0.3% | 0.0 | 20.2 |
+| **SFT, history 10** | **93.3%** | 0.7% | 0.0% | 0.0 | 19.0 |
+| SFT + DAgger r1 | 86.6% | 1.7% | 0.6% | 0.1 | 21.2 |
+| SFT + DAgger r1 (cleaned labels) | 88.1% | 1.9% | 0.9% | 0.1 | 20.7 |
 
 repeat = steps that repeat the previous action. loops = invalid "go to X" while already at X.
 
-2-shot made it worse: fewer made-up locations, but 3x more location loops.
+## SFT data
+
+- 1,500 games played by ALFWorld's hand-coded expert on the train split. Kept the 1,207 won games that never used `help`, dropped games longer than 50 steps (1,161 left).
+- Every expert action gets a short reasoning written by Qwen2.5-14B-Instruct (rationale distillation). The teacher sees the game so far and the action, and writes what the agent knows, what it already checked and why this action.
+- Leak check: thoughts that mention an object the agent hasn't seen yet are dropped, and so are thoughts claiming a place was checked when it wasn't visited.
+- Mid-game `look` / `inventory` steps from the expert are kept in the history but not used as targets (they are filler).
+- 17,398 training rows. Target format: `<think>...</think><action>...</action>`, loss on the answer only.
+
+## Findings
+
+**SFT does most of the work.** 3.0% → 91.8% from imitation alone. This is not comparable to GiGPO's 86.7% (which uses no demonstrations, and reports the in-distribution split with temperature 0.4 sampling).
+
+**All SFT failures are loops.** Every failed game hits the 50-step limit while revisiting the same places (9 to 27 revisits per failed game). Lamp and two-object tasks fail most, which are also GiGPO's weakest task types.
+
+**A longer history doesn't fix the loops.** 3 steps → 10 steps of history: 91.8% → 93.3% (2 games, within noise). The failed games still loop (10 to 20 revisits) and two-object tasks got slightly worse (14 → 12 of 17). The model doesn't lack the history, it fails to use it.
+
+**DAgger with the hand-coded expert makes it worse.** The SFT model played 500 training games and the expert labelled every state it reached (22% disagreement). Retraining on this dropped success to 86.6%, with longer loops (up to 44 revisits). In loop states the expert usually answers `look`, so the key correction ("don't take back the object you already placed") never makes it into the data, while its labels for the rest of the loop do. A retry with only disagreements and no repeated loop states (1,159 corrections) got 88.1%, still below plain SFT. The expert is written to play its own games and has no good answer in the states where our model fails.
+
+## Next
+
+GiGPO from the history-10 SFT model, with GRPO under the same settings as the comparison.
 
 ## Run
 
 ```
-pip install -r requirements.txt
+pip install vllm alfworld wandb huggingface_hub
 export ALFWORLD_DATA=/path/to/alfworld_data
 alfworld-download
 
 python -m src.eval --run_name qwen25_1p5b_0shot
-python -m src.eval --run_name qwen25_1p5b_2shot --n_shots 2
-python scripts/compare_runs.py
+python -m src.expert --out data/expert_r0.jsonl --n_games 1500
+python -m src.rationales --inp data/expert_r0.jsonl --out data/rationales_r0_v2.jsonl
+python -m src.sft_data --expert data/expert_r0.jsonl --rationales data/rationales_r0_v2.jsonl --out data/sft_r0_k10.jsonl --history_k 10
+python -m src.sft --data data/sft_r0_k10.jsonl --max_len 2048 --out checkpoints/sft_r0_k10
+python -m src.eval --model checkpoints/sft_r0_k10/epoch2 --history_k 10 --run_name sft_r0_k10_0shot
+bash scripts/run_dagger_r1.sh
 ```
 
-`--backend random` runs the pipeline without a GPU. `--wandb` logs to W&B.
+`--backend random` runs eval without a GPU. `--wandb` logs to W&B. `scripts/compare_runs.py <dir>` prints the table above.
+
+Data, logs and per-game eval results: HF dataset `Shubhamw11/alfworld-rl-data`. Checkpoints: HF model repos `Shubhamw11/alfworld-qwen1.5b-*`.
 
 Note: textworld breaks on python 3.13, `src/env.py` patches it.
