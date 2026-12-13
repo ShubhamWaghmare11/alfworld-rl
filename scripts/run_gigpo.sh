@@ -1,6 +1,7 @@
 # bash scripts/run_gigpo.sh smoke          2 iterations, checks the vllm weight swap and measures time per iteration
 # bash scripts/run_gigpo.sh gigpo 100      main run, then eval on valid_unseen
 # bash scripts/run_gigpo.sh grpo 100       same, without the step advantage
+# bash scripts/run_gigpo.sh gigpo_g1 150   gigpo with gamma=1 (no preference for shorter wins)
 # re-running the same command after a crash resumes from the last saved iteration
 set -eo pipefail
 MODE=${1:-smoke}
@@ -18,9 +19,10 @@ if [ "$MODE" = smoke ]; then
     exit 0
 fi
 
-W=1.0
+W=1.0; G=0.95
 [ "$MODE" = grpo ] && W=0
-python -u -m src.gigpo --model $BASE --out /workspace/checkpoints/$MODE --step_weight $W --iters $ITERS \
+[ "$MODE" = gigpo_g1 ] && G=1.0
+python -u -m src.gigpo --model $BASE --out /workspace/checkpoints/$MODE --step_weight $W --gamma $G --iters $ITERS \
     --hf_repo Shubhamw11/alfworld-qwen1.5b-$MODE --run_name $MODE --wandb --check_sync 2>&1 | tee -a /workspace/$MODE.log
 
 CKPT=/workspace/checkpoints/$MODE/iter_$(printf %04d $ITERS)

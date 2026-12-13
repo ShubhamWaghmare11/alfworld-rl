@@ -14,17 +14,20 @@ All numbers: valid_unseen (134 games, rooms never seen in training), greedy deco
 | **SFT, history 10** | **93.3%** | 0.7% | 0.0% | 0.0 | 19.0 |
 | SFT + DAgger r1 | 86.6% | 1.7% | 0.6% | 0.1 | 21.2 |
 | SFT + DAgger r1 (cleaned labels) | 88.1% | 1.9% | 0.9% | 0.1 | 20.7 |
+| SFT + GRPO, iter 150 | 97.8% | 0.0% | 0.0% | 0.0 | 13.3 |
 | SFT + GiGPO, iter 60 | 97.0% | | | | 11.7 |
 | SFT + GiGPO, iter 100 | 98.5% | | | | 9.8 |
-| **SFT + GiGPO, iter 150** | **99.3%** | 0.0% | 0.0% | 0.0 | 10.1 |
+| **SFT + GiGPO, iter 150** | **99.3%** | 0.0% | 0.0% | 0.0 | **10.1** |
 
 Paper setting (valid_seen, 140 games, temperature 0.4), as GiGPO reports it:
 
 | run | success | invalid | avg steps |
 |---|---|---|---|
 | SFT, history 10 | 92.1% | 3.0% | 19.0 |
-| **SFT + GiGPO** | **99.3%** | 0.0% | 9.2 |
+| SFT + GRPO | 100% | 0.0% | 11.0 |
+| SFT + GiGPO | 99.3% | 0.0% | 9.2 |
 | GiGPO paper (Qwen2.5-1.5B, no SFT) | 86.7% | | |
+| GRPO in the GiGPO paper (Qwen2.5-1.5B, no SFT) | 72.8% | | |
 
 repeat = steps that repeat the previous action. loops = invalid "go to X" while already at X.
 
@@ -50,9 +53,26 @@ repeat = steps that repeat the previous action. loops = invalid "go to X" while 
 
 This is not a like-for-like win over the GiGPO paper: they start from the instruct model with no demonstrations, we start from SFT on expert games with distilled reasoning. What RL adds on top of a strong SFT model here is mostly efficiency and getting rid of the loops.
 
+**GRPO gets the same success, GiGPO gets shorter games.** Same run, same seed and settings, step weight 0 (episode advantage only). Unseen: 97.8% vs 99.3% (2 games apart, within noise for one seed). Seen split at temperature 0.4: 100% vs 99.3%, the other way round. The step count is the consistent difference: 13.3 vs 10.1 on unseen, 11.0 vs 9.2 on seen. In the paper the gap is in success (72.8% vs 86.7%, starting without SFT); starting from a 93% SFT model it moves to efficiency.
+
+Why: once a model is good, most groups are 8 wins out of 8. All 8 get the same return, so the episode advantage is 0 and GRPO has nothing to learn from that game. It can't tell an 8-step win from a 20-step win. GiGPO's step advantage still compares actions taken from the same state, and with gamma 0.95 the action that wins sooner gets the higher return. From the training logs (share of steps with a nonzero advantage):
+
+| iterations | GiGPO | GRPO |
+|---|---|---|
+| 0-29 | 80% | 59% |
+| 60-89 | 62% | 29% |
+| 120+ | 47% | 27% |
+
+On iterations where every training game was won, GiGPO still updated on at least 205 steps (median 579). GRPO had 19 such iterations in its first 126: 4 with no update at all and 11 more with under 200 steps (only the -0.1 invalid-action penalty can still separate two wins). Episode length follows the same split: GiGPO 17 → 10 steps over training, GRPO 18 → 13.
+
+Step-level credit also got GiGPO to high success sooner (training success 98% vs 96% over iterations 30-59), but GRPO caught up. So the per-step credit that the paper argues for mainly speeds learning; when SFT has already removed most failures, what it leaves behind is shorter solutions.
+
+Caveats: one seed per method. The claim that the discount is what shortens the games is from the logs, not tested yet (see Next).
+
 ## Next
 
-- GRPO with the same settings (no step advantage), to see how much of the gain comes from GiGPO's step-level credit.
+- GiGPO with gamma = 1. If the discount causes the shorter games, this should keep GiGPO's success but take about as many steps as GRPO. (`bash scripts/run_gigpo.sh gigpo_g1 150`)
+- More seeds for GRPO and GiGPO.
 - Analysis on the saved checkpoints: representation change (CKA, probes) across SFT and RL, forgetting of general skills, behaviour, next-observation prediction.
 
 ## Run
@@ -72,6 +92,8 @@ bash scripts/run_dagger_r1.sh
 bash scripts/run_gigpo.sh smoke        # checks the vllm weight swap, times one iteration
 bash scripts/run_gigpo.sh gigpo 150
 bash scripts/run_gigpo.sh grpo 150
+bash scripts/run_gigpo.sh gigpo_g1 150     # gamma = 1
+python -m src.eval --model checkpoints/grpo/iter_0150 --split seen --temperature 0.4 --history_k 10 --run_name grpo_seen_t04
 ```
 
 `--backend random` runs eval without a GPU. `--wandb` logs to W&B. `scripts/compare_runs.py <dir>` prints the table above.
