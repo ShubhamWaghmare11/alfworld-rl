@@ -14,6 +14,17 @@ All numbers: valid_unseen (134 games, rooms never seen in training), greedy deco
 | **SFT, history 10** | **93.3%** | 0.7% | 0.0% | 0.0 | 19.0 |
 | SFT + DAgger r1 | 86.6% | 1.7% | 0.6% | 0.1 | 21.2 |
 | SFT + DAgger r1 (cleaned labels) | 88.1% | 1.9% | 0.9% | 0.1 | 20.7 |
+| SFT + GiGPO, iter 60 | 97.0% | | | | 11.7 |
+| SFT + GiGPO, iter 100 | 98.5% | | | | 9.8 |
+| **SFT + GiGPO, iter 150** | **99.3%** | 0.0% | 0.0% | 0.0 | 10.1 |
+
+Paper setting (valid_seen, 140 games, temperature 0.4), as GiGPO reports it:
+
+| run | success | invalid | avg steps |
+|---|---|---|---|
+| SFT, history 10 | 92.1% | 3.0% | 19.0 |
+| **SFT + GiGPO** | **99.3%** | 0.0% | 9.2 |
+| GiGPO paper (Qwen2.5-1.5B, no SFT) | 86.7% | | |
 
 repeat = steps that repeat the previous action. loops = invalid "go to X" while already at X.
 
@@ -35,9 +46,14 @@ repeat = steps that repeat the previous action. loops = invalid "go to X" while 
 
 **DAgger with the hand-coded expert makes it worse.** The SFT model played 500 training games and the expert labelled every state it reached (22% disagreement). Retraining on this dropped success to 86.6%, with longer loops (up to 44 revisits). In loop states the expert usually answers `look`, so the key correction ("don't take back the object you already placed") never makes it into the data, while its labels for the rest of the loop do. A retry with only disagreements and no repeated loop states (1,159 corrections) got 88.1%, still below plain SFT. The expert is written to play its own games and has no good answer in the states where our model fails.
 
+**GiGPO fixes what imitation couldn't.** 150 iterations from the history-10 SFT model (16 games x 8 rollouts per iteration, lr 1e-6, KL 0.01 to the SFT model, gamma 0.95, step weight 1). Unseen success 93.3% → 99.3%, games 19 → 10 steps, invalid actions and loops gone. On training games the step count dropped first (iterations 0-45), success kept creeping up until the end. KL to the SFT model stayed under 0.07.
+
+This is not a like-for-like win over the GiGPO paper: they start from the instruct model with no demonstrations, we start from SFT on expert games with distilled reasoning. What RL adds on top of a strong SFT model here is mostly efficiency and getting rid of the loops.
+
 ## Next
 
-GiGPO from the history-10 SFT model, with GRPO under the same settings as the comparison.
+- GRPO with the same settings (no step advantage), to see how much of the gain comes from GiGPO's step-level credit.
+- Analysis on the saved checkpoints: representation change (CKA, probes) across SFT and RL, forgetting of general skills, behaviour, next-observation prediction.
 
 ## Run
 
@@ -53,6 +69,9 @@ python -m src.sft_data --expert data/expert_r0.jsonl --rationales data/rationale
 python -m src.sft --data data/sft_r0_k10.jsonl --max_len 2048 --out checkpoints/sft_r0_k10
 python -m src.eval --model checkpoints/sft_r0_k10/epoch2 --history_k 10 --run_name sft_r0_k10_0shot
 bash scripts/run_dagger_r1.sh
+bash scripts/run_gigpo.sh smoke        # checks the vllm weight swap, times one iteration
+bash scripts/run_gigpo.sh gigpo 150
+bash scripts/run_gigpo.sh grpo 150
 ```
 
 `--backend random` runs eval without a GPU. `--wandb` logs to W&B. `scripts/compare_runs.py <dir>` prints the table above.
