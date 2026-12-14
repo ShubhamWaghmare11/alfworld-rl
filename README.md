@@ -45,7 +45,7 @@ repeat = steps that repeat the previous action. loops = invalid "go to X" while 
 
 **All SFT failures are loops.** Every failed game hits the 50-step limit while revisiting the same places (9 to 27 revisits per failed game). Lamp and two-object tasks fail most, which are also GiGPO's weakest task types.
 
-**A longer history doesn't fix the loops.** 3 steps → 10 steps of history: 91.8% → 93.3% (2 games, within noise). The failed games still loop (10 to 20 revisits) and two-object tasks got slightly worse (14 → 12 of 17). The model doesn't lack the history, it fails to use it.
+**A longer history doesn't fix the loops.** 3 steps → 10 steps of history: 91.8% → 93.3% (2 games, within noise). The failed games still loop (10 to 20 revisits) and two-object tasks got slightly worse (14 → 12 of 17). The analysis below shows why: the loops span more places than either window holds.
 
 **DAgger with the hand-coded expert makes it worse.** The SFT model played 500 training games and the expert labelled every state it reached (22% disagreement). Retraining on this dropped success to 86.6%, with longer loops (up to 44 revisits). In loop states the expert usually answers `look`, so the key correction ("don't take back the object you already placed") never makes it into the data, while its labels for the rest of the loop do. A retry with only disagreements and no repeated loop states (1,159 corrections) got 88.1%, still below plain SFT. The expert is written to play its own games and has no good answer in the states where our model fails.
 
@@ -69,11 +69,41 @@ Step-level credit also got GiGPO to high success sooner (training success 98% vs
 
 Caveats: one seed per method. The claim that the discount is what shortens the games is from the logs, not tested yet (see Next).
 
+## Behaviour analysis
+
+SFT (history 10), GRPO and GiGPO compared game by game on the same 134 unseen games (greedy eval runs above, no new rollouts).
+
+**RL fixes the SFT failures but breaks a few wins.** Both RL models win all 9 games SFT lost. GRPO loses 3 games SFT won, GiGPO loses 1 (the same game GRPO also loses).
+
+**Efficiency on the same games.** On the 122 games all three won: SFT 16.6 steps, GRPO 12.3, GiGPO 9.4. Lost games always count 50 steps, so this is the fairer comparison than the overall averages.
+
+**RL searches closed containers less.** Share of `go to` actions aimed at drawers, cabinets, safes, fridges, microwaves and boxes: SFT 32.5%, GRPO 20.5%, GiGPO 21.8%. `open` actions per game: 2.43, 0.97, 0.59. The shift comes from RL in general, not from GiGPO's step credit.
+
+**That pays off when the object is in plain view and not when it is hidden.** Games split by where the object was picked up (taken from the first model that won the game):
+
+| object | games | SFT won | GRPO won | GiGPO won | SFT steps | GRPO steps | GiGPO steps |
+|---|---|---|---|---|---|---|---|
+| visible (table, shelf, ...) | 118 | 110 | 117 | 118 | 18.1 | 12.0 | 9.2 |
+| inside a container | 16 | 15 | 14 | 15 | 26.0 | 23.1 | 17.4 |
+
+All of RL's success gain is on visible objects. 3 of the 4 RL losses are hidden-object games, which are 12% of the set. Example (watch in a safe, room 219): with the watch on the dresser GiGPO wins in 7 steps where SFT takes 10 (SFT checks the safe first). With the watch in drawer 5, SFT opens drawers 1 to 5 and wins in 28; GiGPO checks every shelf, table and two cabinets, never opens a drawer, and starts the same tour again at step 25. Only 16 hidden-object games, so this is a pattern to check, not a firm result.
+
+**Every loss is a loop, and the loops come from the history window.** Lost games revisit places 9 to 24 times; won games about once (SFT 1.4, GRPO 1.3, GiGPO 0.7). The prompt shows the last 10 steps. Revisits in lost games are almost all to places whose earlier visit had already dropped out of those 10 steps:
+
+| | lost games: revisit to a place no longer in the window | won games |
+|---|---|---|
+| SFT | 86% | 32% |
+| GRPO | 97% | 23% |
+| GiGPO | 100% | 33% |
+
+The model does use the history it sees: in lost games it almost never returns to a place still in view, and RL makes that stricter (14% → 3% → 0%). What it can't do is remember a tour of 11 to 21 places with a 10-step window. Won-game revisits are mostly inside the window and part of the task (going back to the sink or the counter). RL makes the loops rarer but doesn't remove the cause.
+
 ## Next
 
 - GiGPO with gamma = 1. If the discount causes the shorter games, this should keep GiGPO's success but take about as many steps as GRPO. (`bash scripts/run_gigpo.sh gigpo_g1 150`)
 - More seeds for GRPO and GiGPO.
-- Analysis on the saved checkpoints: representation change (CKA, probes) across SFT and RL, forgetting of general skills, behaviour, next-observation prediction.
+- Give the agent a memory of where it has been (a "places already checked" line in the prompt, or a much longer history) and see whether the remaining loops go away.
+- Analysis on the saved checkpoints: representation change (CKA, probes) across SFT and RL, forgetting of general skills, next-observation prediction.
 
 ## Run
 
@@ -94,6 +124,16 @@ bash scripts/run_gigpo.sh gigpo 150
 bash scripts/run_gigpo.sh grpo 150
 bash scripts/run_gigpo.sh gigpo_g1 150     # gamma = 1
 python -m src.eval --model checkpoints/grpo/iter_0150 --split seen --temperature 0.4 --history_k 10 --run_name grpo_seen_t04
+```
+
+Behaviour analysis (reads the eval JSONs from `results/`, no GPU):
+
+```
+python scripts/compare_games.py         # which games each run lost, steps on games all runs won
+python scripts/search_habits.py         # opens and trips to closed containers
+python scripts/hidden_vs_visible.py     # success and steps by where the object was
+python scripts/revisits.py              # revisits in lost games
+python scripts/revisit_distance.py      # were revisited places still in the history window
 ```
 
 `--backend random` runs eval without a GPU. `--wandb` logs to W&B. `scripts/compare_runs.py <dir>` prints the table above.
