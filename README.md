@@ -4,6 +4,8 @@ RL fine-tuning of Qwen2.5-1.5B-Instruct as a household agent in ALFWorld (GRPO /
 
 All numbers: valid_unseen (134 games, rooms never seen in training), greedy decoding, 50-step limit.
 
+`NOTES.md` has the full log: each hypothesis, how it was tested, and what changed, including the conclusions that turned out wrong.
+
 ## Results so far
 
 | run | success | invalid | repeat | loops/game | avg steps |
@@ -88,7 +90,7 @@ SFT (history 10), GRPO and GiGPO compared game by game on the same 134 unseen ga
 
 All of RL's success gain is on visible objects. 3 of the 4 RL losses are hidden-object games, which are 12% of the set. Example (watch in a safe, room 219): with the watch on the dresser GiGPO wins in 7 steps where SFT takes 10 (SFT checks the safe first). With the watch in drawer 5, SFT opens drawers 1 to 5 and wins in 28; GiGPO checks every shelf, table and two cabinets, never opens a drawer, and starts the same tour again at step 25. Only 16 hidden-object games, so this is a pattern to check, not a firm result.
 
-**Every loss is a loop, and the loops come from the history window.** Lost games revisit places 9 to 24 times; won games about once (SFT 1.4, GRPO 1.3, GiGPO 0.7). The prompt shows the last 10 steps. Revisits in lost games are almost all to places whose earlier visit had already dropped out of those 10 steps:
+**Every loss is a loop, and the history window is part of the cause.** Lost games revisit places 9 to 24 times; won games about once (SFT 1.4, GRPO 1.3, GiGPO 0.7). The prompt shows the last 10 steps. Revisits in lost games are almost all to places whose earlier visit had already dropped out of those 10 steps:
 
 | | lost games: revisit to a place no longer in the window | won games |
 |---|---|---|
@@ -96,14 +98,42 @@ All of RL's success gain is on visible objects. 3 of the 4 RL losses are hidden-
 | GRPO | 97% | 23% |
 | GiGPO | 100% | 33% |
 
-The model does use the history it sees: in lost games it almost never returns to a place still in view, and RL makes that stricter (14% → 3% → 0%). What it can't do is remember a tour of 11 to 21 places with a 10-step window. Won-game revisits are mostly inside the window and part of the task (going back to the sink or the counter). RL makes the loops rarer but doesn't remove the cause.
+In lost games the model almost never returns to a place still in view, and RL makes that stricter (14% → 3% → 0%). Won-game revisits are mostly inside the window and part of the task (going back to the sink or the counter).
+
+To test whether the window causes the loops, the same models were evaluated with 50 steps of history (the whole game), no retraining:
+
+| | history 10 | history 50 |
+|---|---|---|
+| SFT | 93.3% | 94.8% |
+| GRPO | 97.8% | 97.8% |
+| GiGPO | 99.3% | 99.3% |
+
+The totals hide a reshuffle. With the full history SFT wins 7 of the 9 games it lost, but loses 5 games it used to win; only 2 failures are shared. The new failures still loop with every earlier visit in view (long tours of 13 to 17 places, and two games bouncing between 2 to 3 places from step 7). GiGPO loses the same one game, which is the drawer search above, not a memory problem.
+
+So the window is part of the cause, but showing more history at test time is not a fix: the models were trained on 10-step histories and don't reliably use longer ones. Some of the reshuffle may also be greedy decoding reacting to a different prompt. RL makes the loops rarer but doesn't remove the cause.
+
+## Forgetting
+
+General benchmarks with lm-eval (MMLU 0-shot log-likelihood; GSM8K 5-shot and IFEval with the chat template):
+
+| | MMLU | GSM8K | IFEval (prompt, strict) |
+|---|---|---|---|
+| Qwen2.5-1.5B-Instruct | 60.2 | 60.2 | 41.6 |
+| SFT | 58.0 | 62.0 | 19.8 |
+| SFT + GRPO | 58.5 | 60.7 | 20.0 |
+| SFT + GiGPO | 58.6 | 62.0 | 19.4 |
+
+All of the change comes from SFT; RL on top adds none (KL to the SFT model stays under 0.07). Maths is unchanged, knowledge drops 2 points, instruction following halves.
+
+The first guess was that the model now wraps answers in `<think>`/`<action>` tags and fails IFEval's strict format checks. The saved responses have no tags. Instead the SFT model refuses ordinary requests the base model answers, in agent-like wording ("the page you've mentioned doesn't exist... I'll try to find the correct information", "I can't assist with quitting a job. I'll close the conversation now."), and drops easy constraints the base model keeps (answering in all lowercase). This is from a side-by-side of 5 prompts, so it is an example of the change, not a measurement of it.
 
 ## Next
 
 - GiGPO with gamma = 1. If the discount causes the shorter games, this should keep GiGPO's success but take about as many steps as GRPO. (`bash scripts/run_gigpo.sh gigpo_g1 150`)
 - More seeds for GRPO and GiGPO.
-- Give the agent a memory of where it has been (a "places already checked" line in the prompt, or a much longer history) and see whether the remaining loops go away.
-- Analysis on the saved checkpoints: representation change (CKA, probes) across SFT and RL, forgetting of general skills, next-observation prediction.
+- Train with a memory of where the agent has been (a "places already checked" line, or a longer history) and see whether the remaining loops go away. Adding history only at test time didn't do it.
+- Count refusals over all of IFEval for base, SFT and RL instead of 5 examples.
+- Representation change (CKA, probes) across SFT and RL, and next-observation prediction.
 
 ## Run
 
@@ -124,6 +154,8 @@ bash scripts/run_gigpo.sh gigpo 150
 bash scripts/run_gigpo.sh grpo 150
 bash scripts/run_gigpo.sh gigpo_g1 150     # gamma = 1
 python -m src.eval --model checkpoints/grpo/iter_0150 --split seen --temperature 0.4 --history_k 10 --run_name grpo_seen_t04
+bash scripts/run_history_eval.sh 50     # SFT, GRPO, GiGPO with 50 steps of history
+bash scripts/run_forgetting.sh          # MMLU, GSM8K, IFEval for base, SFT, GRPO, GiGPO (pip install "lm_eval[ifeval]")
 ```
 
 Behaviour analysis (reads the eval JSONs from `results/`, no GPU):
