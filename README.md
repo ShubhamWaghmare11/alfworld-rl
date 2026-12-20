@@ -112,6 +112,8 @@ The totals hide a reshuffle. With the full history SFT wins 7 of the 9 games it 
 
 So the window is part of the cause, but showing more history at test time is not a fix: the models were trained on 10-step histories and don't reliably use longer ones. Some of the reshuffle may also be greedy decoding reacting to a different prompt. RL makes the loops rarer but doesn't remove the cause.
 
+With history 50, GRPO loses the same 3 games as with 10, still looping (26 to 27 revisits each). GiGPO loses the same watch game, but no longer circles: 4 revisits over 26 distinct places (was 23 over 18). It keeps exploring and runs out of steps before finding the watch in a drawer.
+
 ## Forgetting
 
 General benchmarks with lm-eval (MMLU 0-shot log-likelihood; GSM8K 5-shot and IFEval with the chat template):
@@ -125,15 +127,46 @@ General benchmarks with lm-eval (MMLU 0-shot log-likelihood; GSM8K 5-shot and IF
 
 All of the change comes from SFT; RL on top adds none (KL to the SFT model stays under 0.07). Maths is unchanged, knowledge drops 2 points, instruction following halves.
 
-The first guess was that the model now wraps answers in `<think>`/`<action>` tags and fails IFEval's strict format checks. The saved responses have no tags. Instead the SFT model refuses ordinary requests the base model answers, in agent-like wording ("the page you've mentioned doesn't exist... I'll try to find the correct information", "I can't assist with quitting a job. I'll close the conversation now."), and drops easy constraints the base model keeps (answering in all lowercase). This is from a side-by-side of 5 prompts, so it is an example of the change, not a measurement of it.
+The first guess was that the model now wraps answers in `<think>`/`<action>` tags and fails IFEval's strict format checks. The saved responses have no tags. Instead the SFT model refuses ordinary requests the base model answers, in agent-like wording ("the page you've mentioned doesn't exist... I'll try to find the correct information", "I can't assist with quitting a job. I'll close the conversation now."), and drops easy constraints the base model keeps (answering in all lowercase). Counted over all 541 IFEval prompts (answers that open with a refusal):
+
+| | refusals | strict acc |
+|---|---|---|
+| Qwen2.5-1.5B-Instruct | 13 | 39.9% |
+| SFT | 106 | 19.4% |
+| SFT + GRPO | 97 | 20.0% |
+| SFT + GiGPO | 93 | 19.8% |
+
+SFT refuses about 8 times as often, mostly harmless creative requests (a story about a film villain, a joke fake-news article about aliens, a rap about Japanese history). Refusals don't explain the whole drop: on the 431 prompts neither base nor SFT refuses, strict accuracy is 41.1% vs 22.0%. So SFT both over-refuses and follows constraints worse when it does answer. (The base number differs from the table above by 1.7 points between two vLLM runs.)
+
+## Inside the models
+
+The 134 SFT eval games were replayed in the environment (0 of 2,551 observations differ from the eval run) to rebuild the exact prompts, and the four models were run over the same prompts. Saved per step: the log-prob of the observation tokens, and the last-token hidden state at layers 0, 4, ..., 28.
+
+**No world model.** How well each model predicts the observation after an action (mean log-prob per token, closer to 0 is better): base -1.43, SFT -1.85, GRPO -1.89, GiGPO -1.99. Neither SFT nor RL trains on observations, and RL adds nothing like a model of the house. For base, a revisit still in the history window is the easiest observation to predict (-0.74 vs -1.12 for a new place: it copies from the history). After SFT that advantage is gone (-1.48 vs -1.57). GiGPO is below SFT in every category, by 0.11 to 0.23 (paired standard error about 0.01).
+
+**SFT reshapes the representations, RL barely moves them.** Linear CKA on the same states (1 = same representation):
+
+| layer | base vs SFT | SFT vs GRPO | SFT vs GiGPO |
+|---|---|---|---|
+| 4 | 0.90 | 0.97 | 0.97 |
+| 12 | 0.63 | 1.00 | 1.00 |
+| 20 | 0.43 | 0.98 | 0.96 |
+| 24 | 0.36 | 0.97 | 0.95 |
+| 28 | 0.44 | 0.96 | 0.94 |
+
+RL's change is small and sits in the last layers, and that was enough to take success from 93% to 99%.
+
+**The model knows it has been here.** Linear probes (logistic regression, split by game, balanced accuracy) on the state right after `go to X`, new place vs revisit: 0.95 to 1.00 for every model from layer 12 on. With 50-step prompts (replaying the SFT history-50 games), revisits more than 10 steps back are also caught 0.99 to 1.00 by SFT, GRPO and GiGPO (base 0.85 to 0.94), while new places are called new 99% of the time. A task-type probe works for all models as a control.
+
+So when the earlier visit is in the prompt, the hidden state marks it, and SFT and GRPO still loop with it there. The information is present but doesn't stop the choice to go back. The probe reads the state after arriving, not when choosing, and a probe finding something doesn't mean the model uses it; both are next to test.
 
 ## Next
 
 - GiGPO with gamma = 1. If the discount causes the shorter games, this should keep GiGPO's success but take about as many steps as GRPO. (`bash scripts/run_gigpo.sh gigpo_g1 150`)
 - More seeds for GRPO and GiGPO.
 - Train with a memory of where the agent has been (a "places already checked" line, or a longer history) and see whether the remaining loops go away. Adding history only at test time didn't do it.
-- Count refusals over all of IFEval for base, SFT and RL instead of 5 examples.
-- Representation change (CKA, probes) across SFT and RL, and next-observation prediction.
+- Why the revisit information isn't used: a probe at the moment of choosing, and an intervention along the "visited" direction.
+- SFT with an extra next-observation loss: does asking for a model of the house help the loops or unseen rooms?
 
 ## Run
 
@@ -166,6 +199,18 @@ python scripts/search_habits.py         # opens and trips to closed containers
 python scripts/hidden_vs_visible.py     # success and steps by where the object was
 python scripts/revisits.py              # revisits in lost games
 python scripts/revisit_distance.py      # were revisited places still in the history window
+```
+
+Inside the models (needs a GPU for the first step, then scikit-learn on CPU; outputs in `results/analysis/`):
+
+```
+bash scripts/run_probe.sh               # replay + observation log-probs + hidden states, IFEval with saved answers
+bash scripts/run_probe_k50.sh           # same with 50-step prompts on the history-50 games
+python scripts/count_refusals.py
+python scripts/obs_breakdown.py
+python scripts/cka.py
+python scripts/probes.py
+python scripts/probes_k50.py
 ```
 
 `--backend random` runs eval without a GPU. `--wandb` logs to W&B. `scripts/compare_runs.py <dir>` prints the table above.

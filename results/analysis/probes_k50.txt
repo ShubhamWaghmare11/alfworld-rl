@@ -1,0 +1,9 @@
+﻿1097 new places, 218 revisits <=10 steps back, 89 revisits >10 steps back
+
+share caught as revisit (new places: share correctly called new)
+                            L4                L8               L12               L16               L20               L24               L28
+               new  near   far   new  near   far   new  near   far   new  near   far   new  near   far   new  near   far   new  near   far
+base          0.95  0.87  0.81  0.94  0.91  0.81  0.98  0.98  0.92  0.98  0.99  0.89  0.99  0.98  0.94  0.98  0.96  0.85  0.99  0.94  0.87
+sft           0.96  0.92  0.80  0.95  0.87  0.83  0.99  1.00  0.97  1.00  1.00  1.00  1.00  1.00  0.99  0.99  1.00  1.00  0.99  1.00  0.99
+grpo          0.96  0.91  0.81  0.96  0.91  0.82  0.99  1.00  0.97  1.00  1.00  1.00  1.00  1.00  1.00  0.99  1.00  1.00  0.99  1.00  1.00
+gigpo         0.96  0.91  0.76  0.95  0.87  0.80  0.99  1.00  0.97  1.00  1.00  1.00  1.00  0.99  1.00  0.99  1.00  1.00  0.99  0.99  0.99

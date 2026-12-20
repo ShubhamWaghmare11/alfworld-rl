@@ -110,10 +110,28 @@ All the change comes from SFT; RL adds none (KL to SFT stays under 0.07). Maths 
 
 Hypothesis for IFEval: format takeover, the model wraps everything in `<think>`/`<action>` tags and fails strict format checks. Checked 30 prompts with saved responses: no tags at all, hypothesis rejected. Instead SFT refuses ordinary tasks the base model does, in agent-like wording ("the page doesn't exist... I'll try to find the correct information", "can't assist with quitting a job. I'll close the conversation now."), and drops easy constraints the base model follows (all lowercase). Only 5 prompts compared side by side, so this is an example, not a measurement.
 
+## Dec 20: inside the models
+
+Replayed all 134 SFT eval games in the environment (0 of 2,551 observations differ from the eval run), rebuilt the exact 10-step prompts and ran base, SFT, GRPO and GiGPO over them. Saved the observation log-probs and the last-token hidden state at layers 0, 4, ..., 28.
+
+**Next-observation prediction.** Expected RL to make the agent a better predictor of the house, a small world model. The opposite: mean log-prob per observation token base -1.43, SFT -1.85, GRPO -1.89, GiGPO -1.99. Neither SFT nor RL ever trains on observations, and the general text prediction wears off. Split by situation: for base, a revisit still in the window is the easiest observation to predict (-0.74 vs -1.12 for a new place, it copies from the history). After SFT that advantage is gone (-1.48 vs -1.57). GiGPO is below SFT in every category by 0.11 to 0.23 (paired standard errors about 0.01). Exception: after `look` SFT predicts better than base.
+
+**Refusals.** IFEval rerun with saved responses. Answers that open with a refusal: base 13, SFT 106, GRPO 97, GiGPO 93 of 541. Examples are ordinary requests (a story about a film villain, a joke fake-news article about aliens, a rap about Japanese history). On the 431 prompts neither base nor SFT refuses, strict accuracy is still 41.1% vs 22.0%, so refusals don't explain the IFEval drop: two separate effects.
+
+**CKA.** Linear CKA on the hidden states, same states for every model. Base to SFT drops with depth (0.90 at layer 4, 0.36 at layer 24). SFT to GRPO and SFT to GiGPO stay between 0.94 and 1.00, with the small change in layers 20 to 28. Same pattern as the SFT vs DPO paper: the reward stage moves the representations very little.
+
+**Probes.** Logistic regression on the hidden states, split by game, balanced accuracy. Right after `go to X`: new place vs revisit within the window. 0.95 to 1.00 for every model from layer 12 on, trained models slightly higher than base. Control (task type) works for all; trained models lose some of it in the late layers (0.82 to 0.94 vs 1.00 for base).
+
+I first said the probes could show whether visits older than 10 steps are remembered. Wrong: with a 10-step prompt they aren't in the input. So reran the replay on the SFT history-50 games with 50-step prompts (again 0 mismatches). Revisits more than 10 steps back are caught 0.99 to 1.00 by SFT, GRPO and GiGPO in the middle and late layers, 0.85 to 0.94 by base. New places are called new 99% of the time.
+
+**Do the RL models loop with the full history?** GRPO with history 50 loses the same 3 games as with 10, with 26 to 27 revisits each. GiGPO loses the same watch game but with 4 revisits over 26 distinct places (was 23 revisits over 18): it stops circling and keeps exploring, just too slowly to find the watch in a drawer.
+
+Concluded: when an earlier visit is in the prompt, the model's hidden state marks it, even 50 steps back, and SFT and GRPO still loop with it there. The information is present but doesn't stop the choice to go back. Caveats: the probe reads the state after arriving, not at the moment of choosing; "decodable" doesn't mean "used"; one seed per model; the probes ran on SFT's game states, not on GRPO's own games.
+
 ## Open
 
 - GiGPO with gamma = 1 (is the discount what shortens the games).
 - More seeds for GRPO and GiGPO.
 - Train with a longer history or a "places already checked" memory and see whether the loops go away.
-- Count refusals over all of IFEval for base / SFT / RL.
-- Representation change (CKA, probes) and next-observation prediction.
+- Why the revisit information isn't used: a probe at decision time (does the state before acting predict a revisit?), and an intervention along the "visited" direction.
+- Train with an extra next-observation loss (the original question 3) and see whether it helps the loops or unseen rooms.
