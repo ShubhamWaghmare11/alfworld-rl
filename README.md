@@ -16,6 +16,7 @@ All numbers: valid_unseen (134 games, rooms never seen in training), greedy deco
 | **SFT, history 10** | **93.3%** | 0.7% | 0.0% | 0.0 | 19.0 |
 | SFT + DAgger r1 | 86.6% | 1.7% | 0.6% | 0.1 | 21.2 |
 | SFT + DAgger r1 (cleaned labels) | 88.1% | 1.9% | 0.9% | 0.1 | 20.7 |
+| SFT + next-observation loss (0.5) | 88.8% | 2.2% | 1.0% | 0.1 | 20.5 |
 | SFT + GRPO, iter 150 | 97.8% | 0.0% | 0.0% | 0.0 | 13.3 |
 | SFT + GiGPO, iter 60 | 97.0% | | | | 11.7 |
 | SFT + GiGPO, iter 100 | 98.5% | | | | 9.8 |
@@ -160,13 +161,23 @@ RL's change is small and sits in the last layers, and that was enough to take su
 
 So when the earlier visit is in the prompt, the hidden state marks it, and SFT and GRPO still loop with it there. The information is present but doesn't stop the choice to go back. The probe reads the state after arriving, not when choosing, and a probe finding something doesn't mean the model uses it; both are next to test.
 
+## Next-observation loss
+
+The original plan asked whether an extra next-observation prediction loss helps, as an action-conditioned prediction objective did for a vision driving agent (up to +12.9% on unseen maps). Same SFT data and settings as the history-10 model, plus a loss on the tokens of the current observation (the environment's reply to the last action): loss = answer loss + 0.5 x observation loss, each averaged over its own tokens. First steps have no previous action and get no observation loss.
+
+The observation loss drops fast (1.16 → about 0.15 within 50 steps; the text is largely templated), and action accuracy on the validation set stays at 99%. On unseen games it does worse: 88.8% (119/134) vs 93.3% (125/134), 20.5 vs 19.0 steps, invalid actions 2.2% vs 0.7%. Game by game it fixes 3 of plain SFT's losses and loses 9 games plain SFT won, 6 of them lamp tasks. On the 116 games both won, steps are about the same (16.6 vs 16.1).
+
+Every loss is still a loop, and they change kind: in lost games, 48% of revisits go to a place still in the 10-step window, against 14% for plain SFT, and some loops are very tight (39 revisits over 5 places, 17 over 3). The model trained to predict observations goes back to places it can see in its history, which plain SFT almost never does.
+
+So in this text setting the prediction objective doesn't help acting, and seems to get in the way of using the visible history for decisions. One run at one weight; a weaker weight (0.1) and a check that it actually predicts observations better on the probe states are still to do.
+
 ## Next
 
 - GiGPO with gamma = 1. If the discount causes the shorter games, this should keep GiGPO's success but take about as many steps as GRPO. (`bash scripts/run_gigpo.sh gigpo_g1 150`)
 - More seeds for GRPO and GiGPO.
 - Train with a memory of where the agent has been (a "places already checked" line, or a longer history) and see whether the remaining loops go away. Adding history only at test time didn't do it.
 - Why the revisit information isn't used: a probe at the moment of choosing, and an intervention along the "visited" direction.
-- SFT with an extra next-observation loss: does asking for a model of the house help the loops or unseen rooms?
+- Next-observation loss at weight 0.1, and observation log-probs of the 0.5 model on the probe states.
 
 ## Run
 
@@ -189,6 +200,7 @@ bash scripts/run_gigpo.sh gigpo_g1 150     # gamma = 1
 python -m src.eval --model checkpoints/grpo/iter_0150 --split seen --temperature 0.4 --history_k 10 --run_name grpo_seen_t04
 bash scripts/run_history_eval.sh 50     # SFT, GRPO, GiGPO with 50 steps of history
 bash scripts/run_forgetting.sh          # MMLU, GSM8K, IFEval for base, SFT, GRPO, GiGPO (pip install "lm_eval[ifeval]")
+bash scripts/run_sft_obs.sh 0.5        # SFT + next-observation loss, then eval
 ```
 
 Behaviour analysis (reads the eval JSONs from `results/`, no GPU):

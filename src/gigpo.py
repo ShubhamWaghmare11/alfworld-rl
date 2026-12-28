@@ -236,7 +236,8 @@ def save(model, tok, path, hub_repo=None):
     if hub_repo:
         from huggingface_hub import HfApi
         api = HfApi()
-        api.create_repo(hub_repo, private=True, exist_ok=True)
+        # public: private storage on the free HF plan fills up after a few runs of 3 GB checkpoints
+        api.create_repo(hub_repo, private=False, exist_ok=True)
         api.upload_folder(folder_path=path, path_in_repo=os.path.basename(path), repo_id=hub_repo,
                           commit_message=os.path.basename(path))
 

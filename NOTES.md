@@ -128,10 +128,20 @@ I first said the probes could show whether visits older than 10 steps are rememb
 
 Concluded: when an earlier visit is in the prompt, the model's hidden state marks it, even 50 steps back, and SFT and GRPO still loop with it there. The information is present but doesn't stop the choice to go back. Caveats: the probe reads the state after arriving, not at the moment of choosing; "decodable" doesn't mean "used"; one seed per model; the probes ran on SFT's game states, not on GRPO's own games.
 
+## Dec 23-26: next-observation loss (original question 3)
+
+After Dec 20 showed that training makes the models worse at predicting observations, asked for it directly. Decisions: loss only on the current observation (each observation trained once, and it matches the Dec 20 measurement), weight 0.5 with answer and observation losses each averaged over their own tokens, everything else as in the history-10 SFT run. RL on top only if SFT shows something.
+
+First attempt crashed at step 200: the checkpoint upload hit the HF private storage limit again. Made the model repo public and reran; the trainers now create model repos as public.
+
+Observation loss 1.16 → about 0.15 within 50 steps, validation action accuracy 99%. Unseen: 88.8% (119/134) vs 93.3% for plain SFT, 20.5 vs 19.0 steps, invalid 2.2% vs 0.7%. Fixes 3 of plain SFT's losses, loses 9 of its wins (6 lamp tasks). Every loss is a loop; 48% of revisits in lost games go to places still in the window (plain SFT 14%), with some very tight loops (39 revisits over 5 places).
+
+Expected it to help, as the predictive objective did in the vision driving project. It didn't, and the new loops are on places the model can see. Guess, not tested: learning to continue templated observation text pulls the model toward describing the history rather than deciding from it. One run, one weight.
+
 ## Open
 
 - GiGPO with gamma = 1 (is the discount what shortens the games).
 - More seeds for GRPO and GiGPO.
 - Train with a longer history or a "places already checked" memory and see whether the loops go away.
 - Why the revisit information isn't used: a probe at decision time (does the state before acting predict a revisit?), and an intervention along the "visited" direction.
-- Train with an extra next-observation loss (the original question 3) and see whether it helps the loops or unseen rooms.
+- Next-observation loss at weight 0.1; observation log-probs of the 0.5 model on the probe states (did it actually learn to predict?).
