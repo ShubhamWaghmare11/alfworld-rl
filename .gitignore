@@ -9,3 +9,4 @@ checkpoints/
 .env
 results/probe/acts_*.npy
 results/probe_k50/acts_*.npy
+results/probe_obs/acts_*.npy

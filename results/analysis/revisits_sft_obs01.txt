@@ -1,0 +1,39 @@
+
+sft_r0_k10_0shot: won games revisit 1.4 times on average
+  LOST pick_clean_then_place_in_recep-Bowl-None-Cabinet-10     revisits 11  first at step 30  distinct places 18
+  LOST pick_two_obj_and_place-Pillow-None-Sofa-219             revisits 14  first at step 35  distinct places 21
+  LOST look_at_obj_in_light-Book-None-DeskLamp-308             revisits 18  first at step 23  distinct places 12
+  LOST look_at_obj_in_light-Bowl-None-DeskLamp-308             revisits 20  first at step 20  distinct places 12
+  LOST pick_two_obj_and_place-PepperShaker-None-Drawer-10      revisits 12  first at step 24  distinct places 12
+  LOST look_at_obj_in_light-Book-None-DeskLamp-308             revisits 19  first at step 21  distinct places 14
+  LOST pick_two_obj_and_place-ToiletPaper-None-Cabinet-424     revisits 15  first at step 9  distinct places 11
+  LOST pick_two_obj_and_place-PepperShaker-None-Drawer-10      revisits 11  first at step 24  distinct places 12
+  LOST pick_two_obj_and_place-CD-None-Safe-308                 revisits  9  first at step 20  distinct places 12
+
+sft_obs01_0shot: won games revisit 1.6 times on average
+  LOST look_at_obj_in_light-Bowl-None-DeskLamp-308             revisits 13  first at step 21  distinct places 15
+  LOST pick_cool_then_place_in_recep-Pan-None-CounterTop-10    revisits 15  first at step 11  distinct places 8
+  LOST look_at_obj_in_light-CD-None-DeskLamp-308               revisits  6  first at step 11  distinct places 13
+  LOST look_at_obj_in_light-Bowl-None-DeskLamp-308             revisits  9  first at step 22  distinct places 15
+  LOST look_at_obj_in_light-Book-None-DeskLamp-308             revisits 18  first at step 24  distinct places 13
+  LOST pick_two_obj_and_place-PepperShaker-None-Drawer-10      revisits 12  first at step 21  distinct places 10
+  LOST pick_two_obj_and_place-CD-None-Safe-308                 revisits 19  first at step 19  distinct places 12
+  LOST pick_two_obj_and_place-CD-None-Safe-308                 revisits 19  first at step 20  distinct places 14
+  LOST pick_two_obj_and_place-KeyChain-None-Safe-219           revisits 23  first at step 7  distinct places 5
+
+sft_obs05_0shot: won games revisit 1.2 times on average
+  LOST look_at_obj_in_light-Bowl-None-DeskLamp-308             revisits 25  first at step 24  distinct places 13
+  LOST pick_cool_then_place_in_recep-Pan-None-CounterTop-10    revisits 11  first at step 11  distinct places 15
+  LOST pick_two_obj_and_place-Pillow-None-Sofa-219             revisits  7  first at step 36  distinct places 21
+  LOST look_at_obj_in_light-Pencil-None-DeskLamp-308           revisits 10  first at step 34  distinct places 12
+  LOST pick_two_obj_and_place-Pillow-None-Sofa-219             revisits 14  first at step 36  distinct places 21
+  LOST look_at_obj_in_light-Book-None-DeskLamp-308             revisits  8  first at step 7  distinct places 15
+  LOST pick_two_obj_and_place-PepperShaker-None-Drawer-10      revisits 15  first at step 18  distinct places 8
+  LOST look_at_obj_in_light-AlarmClock-None-DeskLamp-308       revisits 20  first at step 23  distinct places 13
+  LOST look_at_obj_in_light-Book-None-DeskLamp-308             revisits 18  first at step 8  distinct places 12
+  LOST look_at_obj_in_light-Book-None-DeskLamp-308             revisits 18  first at step 19  distinct places 12
+  LOST pick_clean_then_place_in_recep-Cloth-None-Cabinet-424   revisits 12  first at step 22  distinct places 12
+  LOST pick_two_obj_and_place-ToiletPaper-None-Cabinet-424     revisits 39  first at step 8  distinct places 5
+  LOST pick_two_obj_and_place-PepperShaker-None-Drawer-10      revisits 18  first at step 14  distinct places 10
+  LOST pick_two_obj_and_place-CD-None-Safe-308                 revisits 10  first at step 21  distinct places 12
+  LOST pick_two_obj_and_place-KeyChain-None-Safe-219           revisits 17  first at step 7  distinct places 3

@@ -1,0 +1,4 @@
+sft_r0_k10_0shot     lost:  129 revisits, 14.0% to a place still in the window, 86.0% to one that had dropped out
+sft_r0_k10_0shot     won:  174 revisits, 68.4% to a place still in the window, 31.6% to one that had dropped out
+sft_noheat_0shot     lost:  140 revisits, 48.6% to a place still in the window, 51.4% to one that had dropped out
+sft_noheat_0shot     won:  250 revisits, 56.8% to a place still in the window, 43.2% to one that had dropped out

@@ -1,0 +1,19 @@
+pod timestamps (UTC): chain start, task 2 end, chain end
+Mon Dec 28 14:19:49 UTC 2026
+Mon Dec 28 15:34:03 UTC 2026
+Mon Dec 28 16:33:13 UTC 2026
+== sft_obs01
+train 16433  val 965
+337 steps per epoch, 674 total
+epoch 1 val: {'val_loss': 0.2616, 'val_action_loss': 0.0027, 'val_action_exact': 0.9969, 'val_obs_loss': 0.1671}
+epoch 2 val: {'val_loss': 0.2342, 'val_action_loss': 0.0027, 'val_action_exact': 0.9959, 'val_obs_loss': 0.1594}
+step 670/674 | loss 0.2048 | obs 0.0823 | gn 1.81 | lr 1.00e-06 | 5471 tok/s | 34.3 GB | 63.7 min
+sft_obs01_0shot (/workspace/checkpoints/sft_obs01/epoch2), 4.9 min
+== sft_noheat
+train: dropped 3216 of 16433 rows, type pick_heat_then_place
+train 13217  val 965
+264 steps per epoch, 528 total
+epoch 1 val: {'val_loss': 0.2765, 'val_action_loss': 0.0042, 'val_action_exact': 0.9907}
+epoch 2 val: {'val_loss': 0.2495, 'val_action_loss': 0.004, 'val_action_exact': 0.9907}
+step 520/528 | loss 0.2109 | gn 1.97 | lr 1.01e-06 | 5465 tok/s | 33.5 GB | 49.4 min
+sft_noheat_0shot (/workspace/checkpoints/sft_noheat/epoch2), 5.2 min

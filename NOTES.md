@@ -138,10 +138,22 @@ Observation loss 1.16 → about 0.15 within 50 steps, validation action accuracy
 
 Expected it to help, as the predictive objective did in the vision driving project. It didn't, and the new loops are on places the model can see. Guess, not tested: learning to continue templated observation text pulls the model toward describing the history rather than deciding from it. One run, one weight.
 
+## Dec 28: three follow-ups in one pod session (RTX A6000)
+
+Run from a written task list with the same scripts; report in results/analysis/report_dec28.md.
+
+**Did the 0.5 model learn to predict observations?** Yes. Replaying the same 2,551 states (0 mismatches): -0.20 per observation token vs -1.85 for plain SFT, better in every category. Much of it is template (`close` and `look` reach 0.00). For this model a revisit in the window is harder to predict (-0.42) than a new place (-0.18), so even this model doesn't copy observations from its history. Concluded: the loss trained, and acting still got worse, so predicting the text and acting are separate here.
+
+**Weight 0.1.** 125/134, same as plain SFT (5 won back, 5 lost), slightly more steps and invalid actions. Loops on places still in the window in lost games: 14% plain SFT, 40% at 0.1, 48% at 0.5. A dose pattern, but on 9, 9 and 15 lost games. Concluded for question 3: the prediction objective doesn't help acting here, neutral at best.
+
+**Held-out task type (question 1).** Trained without heat games (3,216 of 16,433 rows dropped). Heat games: 15/23 won (plain SFT 23/23), 34.2 vs 17.4 steps. Other types unchanged (105 vs 102 wins on the other 111 games, held-out model ahead). It finds the object in 22 of 23 games and carries it to the microwave in 18; in all 8 losses it never uses `heat`. In 10 games it puts the object inside the microwave instead, and in 7 of those finds `heat` later and wins. Concluded: search and carrying transfer, the new action is found only sometimes. Caveats: fewer training steps (528 vs 674), one held-out type, heat has close neighbours (clean, cool).
+
+Cost about $1.75 (2.5 hours on an RTX A6000). Two out-of-memory warnings in training logs were allocator retries, not failures; 48 GB is close to the limit.
+
 ## Open
 
 - GiGPO with gamma = 1 (is the discount what shortens the games).
 - More seeds for GRPO and GiGPO.
 - Train with a longer history or a "places already checked" memory and see whether the loops go away.
 - Why the revisit information isn't used: a probe at decision time (does the state before acting predict a revisit?), and an intervention along the "visited" direction.
-- Next-observation loss at weight 0.1; observation log-probs of the 0.5 model on the probe states (did it actually learn to predict?).
+- Hold out other task types, especially ones without a close neighbour (two-object, lamp).

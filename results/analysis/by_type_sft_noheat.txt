@@ -1,0 +1,8 @@
+task type                games       sft_r0_k10_0shot       sft_noheat_0shot
+look_at_obj_in_light        18     15  83.3%  22.6 st     17  94.4%  20.3 st
+pick_and_place              24     24 100.0%  14.9 st     23  95.8%  18.5 st
+pick_clean_then_place       31     30  96.8%  16.5 st     31 100.0%  16.5 st
+pick_cool_then_place        21     21 100.0%  17.1 st     21 100.0%  17.8 st
+pick_heat_then_place        23     23 100.0%  17.4 st     15  65.2%  34.2 st
+pick_two_obj_and_place      17     12  70.6%  30.2 st     13  76.5%  30.1 st
+all                        134    125  93.3%  19.0 st    120  89.6%  22.3 st

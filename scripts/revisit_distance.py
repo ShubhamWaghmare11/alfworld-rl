@@ -1,7 +1,8 @@
 import glob
 import json
+import sys
 
-names = ["sft_r0_k10_0shot", "grpo_0shot", "gigpo_0shot"]
+names = sys.argv[1:] or ["sft_r0_k10_0shot", "grpo_0shot", "gigpo_0shot"]
 WINDOW = 10  # steps of history the model sees in its prompt
 
 for n in names:

@@ -4,6 +4,8 @@ python -m src.sft --data data/sft_r0.jsonl --out checkpoints/sft_r0 --hf_repo US
 
 --obs_weight 0.5 also trains the model to predict the current observation (the house's reply to the last action),
 loss = answer loss + 0.5 * observation loss, each averaged over its own tokens. 0 (default) is plain SFT.
+
+--drop_type pick_heat_then_place leaves all training rows of that task type out (val keeps them).
 """
 import argparse
 import json
@@ -56,9 +58,14 @@ def encode(tok, row, obs_loss=False):
             "is_obs": p_obs + [False] * len(a["input_ids"])}
 
 
-def load_split(path, tok, split, max_len, obs_loss=False):
+def load_split(path, tok, split, max_len, obs_loss=False, drop_type=""):
     rows = [json.loads(line) for line in open(path)]
     rows = [r for r in rows if r["split"] == split]
+    if drop_type:
+        n = len(rows)
+        rows = [r for r in rows if r["type"] != drop_type]
+        assert len(rows) < n, f"no {split} rows of type {drop_type}"
+        print(f"{split}: dropped {n - len(rows)} of {n} rows, type {drop_type}")
     out = [encode(tok, r, obs_loss) for r in rows]
     kept = [x for x in out if len(x["input_ids"]) <= max_len]
     if len(kept) < len(out):
@@ -208,6 +215,7 @@ def main():
     p.add_argument("--save_every", type=int, default=100)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--obs_weight", type=float, default=0.0, help="weight of the observation loss, 0 = plain SFT")
+    p.add_argument("--drop_type", default="", help="task type to leave out of the training rows")
     p.add_argument("--check", action="store_true")
     p.add_argument("--max_steps", type=int, default=None)
     p.add_argument("--wandb", action="store_true")
@@ -226,7 +234,7 @@ def main():
     device = "cuda"
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
 
-    train = load_split(args.data, tok, "train", args.max_len, obs_loss)
+    train = load_split(args.data, tok, "train", args.max_len, obs_loss, args.drop_type)
     val = load_split(args.data, tok, "val", args.max_len, obs_loss)
     print(f"train {len(train)}  val {len(val)}")
 

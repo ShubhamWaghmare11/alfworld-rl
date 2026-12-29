@@ -1,0 +1,2 @@
+replayed 134 games, 2551 states, 0 observations differ from the eval run
+sftobs05: mean observation log-prob -0.196 over 2417 steps

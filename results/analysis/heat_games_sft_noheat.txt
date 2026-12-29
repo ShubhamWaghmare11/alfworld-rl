@@ -1,0 +1,11 @@
+sft_r0_k10_0shot     won  23 games: took 23, at_microwave 23, put_in_microwave 0, heated 23
+sft_noheat_0shot     won  15 games: took 15, at_microwave 15, put_in_microwave 7, heated 15
+sft_noheat_0shot     lost  8 games: took 7, at_microwave 3, put_in_microwave 3, heated 0
+   LOST heat some mug and put it in coffeemachine.    took=1 at_microwave=0 put_in_microwave=0 heated=0
+   LOST put a hot cup in cabinet.                     took=1 at_microwave=1 put_in_microwave=1 heated=0
+   LOST put a hot mug in cabinet.                     took=1 at_microwave=0 put_in_microwave=0 heated=0
+   LOST heat some mug and put it in cabinet.          took=1 at_microwave=1 put_in_microwave=1 heated=0
+   LOST put a hot mug in cabinet.                     took=1 at_microwave=0 put_in_microwave=0 heated=0
+   LOST put a hot tomato in garbagecan.               took=1 at_microwave=1 put_in_microwave=1 heated=0
+   LOST put a hot mug in coffeemachine.               took=1 at_microwave=0 put_in_microwave=0 heated=0
+   LOST put a hot potato in garbagecan.               took=0 at_microwave=0 put_in_microwave=0 heated=0

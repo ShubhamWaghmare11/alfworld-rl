@@ -16,7 +16,9 @@ All numbers: valid_unseen (134 games, rooms never seen in training), greedy deco
 | **SFT, history 10** | **93.3%** | 0.7% | 0.0% | 0.0 | 19.0 |
 | SFT + DAgger r1 | 86.6% | 1.7% | 0.6% | 0.1 | 21.2 |
 | SFT + DAgger r1 (cleaned labels) | 88.1% | 1.9% | 0.9% | 0.1 | 20.7 |
+| SFT + next-observation loss (0.1) | 93.3% | 2.2% | 0.9% | 0.1 | 19.6 |
 | SFT + next-observation loss (0.5) | 88.8% | 2.2% | 1.0% | 0.1 | 20.5 |
+| SFT without heat games (held out) | 89.6% | 2.4% | 1.0% | 0.2 | 22.3 |
 | SFT + GRPO, iter 150 | 97.8% | 0.0% | 0.0% | 0.0 | 13.3 |
 | SFT + GiGPO, iter 60 | 97.0% | | | | 11.7 |
 | SFT + GiGPO, iter 100 | 98.5% | | | | 9.8 |
@@ -169,7 +171,40 @@ The observation loss drops fast (1.16 → about 0.15 within 50 steps; the text i
 
 Every loss is still a loop, and they change kind: in lost games, 48% of revisits go to a place still in the 10-step window, against 14% for plain SFT, and some loops are very tight (39 revisits over 5 places, 17 over 3). The model trained to predict observations goes back to places it can see in its history, which plain SFT almost never does.
 
-So in this text setting the prediction objective doesn't help acting, and seems to get in the way of using the visible history for decisions. One run at one weight; a weaker weight (0.1) and a check that it actually predicts observations better on the probe states are still to do.
+The loss did train. On the same 2,551 replayed states, the 0.5 model's observation log-prob is -0.20 per token against -1.85 for plain SFT (-1.42 for base), better in every category. Much of that is the template: after `close` and `look` it reaches 0.00. One detail: for this model a revisit still in the window is the hardest observation to predict (-0.42, against -0.18 for a new place), although the earlier visit is in the prompt. Even trained to predict observations, it doesn't copy them from its history.
+
+A weaker weight, 0.1:
+
+| | plain SFT | obs 0.1 | obs 0.5 |
+|---|---|---|---|
+| success | 93.3% (125/134) | 93.3% (125/134) | 88.8% (119/134) |
+| invalid actions | 0.7% | 2.2% | 2.2% |
+| avg steps | 19.0 | 19.6 | 20.5 |
+| lost games: revisits to a place still in the window | 14.0% | 39.6% | 48.3% |
+
+At 0.1 success matches plain SFT (5 games won back, 5 lost). The share of loops on places the model can still see rises with the weight, which fits the 0.5 result, but it rests on 9, 9 and 15 lost games.
+
+So in this text setting the prediction objective doesn't help acting: neutral at 0.1, worse at 0.5, and at both weights the agent goes back to places it can see more often. Predicting the environment's text well and acting well are separate here, unlike in the vision driving project. One seed per weight.
+
+## Held-out task type
+
+Does SFT generalise to a task type it never trained on? Same SFT settings, with all heat games (`pick_heat_then_place`, 3,216 of 16,433 training rows) left out.
+
+| task type | games | plain SFT | SFT without heat |
+|---|---|---|---|
+| **heat (held out)** | 23 | **23 (100%), 17.4 steps** | **15 (65.2%), 34.2 steps** |
+| lamp | 18 | 15 | 17 |
+| pick and place | 24 | 24 | 23 |
+| clean | 31 | 30 | 31 |
+| cool | 21 | 21 | 21 |
+| two objects | 17 | 12 | 13 |
+| all | 134 | 125 (93.3%) | 120 (89.6%) |
+
+It partly generalises: 15 of 23 heat games won without ever seeing a heat action, at about twice the steps. The other task types are about unchanged: on the other 111 games plain SFT wins 102 and the held-out model 105.
+
+What transfers and what doesn't, from the trajectories: it finds the object in 22 of 23 games and carries it to the microwave in 18. The missing piece is the new action. In all 8 losses it never uses `heat`; in 10 of the 23 games it puts the object inside the microwave instead, which is a sensible guess but not how ALFWorld heats things, and in 7 of those it later finds `heat` in the list of valid actions and wins. One loss reads "put a hot cup in cabinet" as if the cup were already hot.
+
+Caveats: one seed, 23 heat games (several in the same room), and the held-out run trains for fewer steps (528 vs 674) because it has less data; the other task types didn't drop, so the step count probably isn't the cause. Only heat was held out; clean and cool follow a similar pattern (carry to an appliance, use one action), which likely helps here.
 
 ## Next
 
@@ -177,7 +212,7 @@ So in this text setting the prediction objective doesn't help acting, and seems 
 - More seeds for GRPO and GiGPO.
 - Train with a memory of where the agent has been (a "places already checked" line, or a longer history) and see whether the remaining loops go away. Adding history only at test time didn't do it.
 - Why the revisit information isn't used: a probe at the moment of choosing, and an intervention along the "visited" direction.
-- Next-observation loss at weight 0.1, and observation log-probs of the 0.5 model on the probe states.
+- Hold out other task types, especially ones without a close neighbour in training (the two-object or lamp tasks).
 
 ## Run
 
@@ -200,7 +235,10 @@ bash scripts/run_gigpo.sh gigpo_g1 150     # gamma = 1
 python -m src.eval --model checkpoints/grpo/iter_0150 --split seen --temperature 0.4 --history_k 10 --run_name grpo_seen_t04
 bash scripts/run_history_eval.sh 50     # SFT, GRPO, GiGPO with 50 steps of history
 bash scripts/run_forgetting.sh          # MMLU, GSM8K, IFEval for base, SFT, GRPO, GiGPO (pip install "lm_eval[ifeval]")
-bash scripts/run_sft_obs.sh 0.5        # SFT + next-observation loss, then eval
+bash scripts/run_sft_obs.sh 0.5        # SFT + next-observation loss, then eval (also run with 0.1)
+bash scripts/run_sft_holdout.sh pick_heat_then_place sft_noheat   # SFT without one task type, then eval
+python scripts/by_type.py sft_r0_k10_0shot sft_noheat_0shot       # success and steps per task type
+python scripts/heat_games.py sft_r0_k10_0shot sft_noheat_0shot    # what happens in the heat games
 ```
 
 Behaviour analysis (reads the eval JSONs from `results/`, no GPU):
