@@ -1,0 +1,4 @@
+grpo_0shot           lost:   60 revisits,  3.3% to a place still in the window, 96.7% to one that had dropped out
+grpo_0shot           won:  171 revisits, 76.6% to a place still in the window, 23.4% to one that had dropped out
+grpo_s2_0shot        lost:   19 revisits, 26.3% to a place still in the window, 73.7% to one that had dropped out
+grpo_s2_0shot        won:  155 revisits, 81.3% to a place still in the window, 18.7% to one that had dropped out

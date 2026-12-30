@@ -1,0 +1,8 @@
+
+gigpo_0shot: won games revisit 0.7 times on average
+  LOST pick_and_place_simple-Watch-None-Safe-219               revisits 23  first at step 14  distinct places 18
+
+gigpo_s1_0shot: won games revisit 0.7 times on average
+  LOST pick_clean_then_place_in_recep-Bowl-None-Cabinet-10     revisits 26  first at step 15  distinct places 9
+  LOST pick_heat_then_place_in_recep-Mug-None-Cabinet-10       revisits 25  first at step 15  distinct places 10
+  LOST pick_and_place_simple-Watch-None-Safe-219               revisits 24  first at step 8  distinct places 14

@@ -1,0 +1,8 @@
+task type                games             grpo_0shot          grpo_s1_0shot
+look_at_obj_in_light        18     18 100.0%   8.8 st     17  94.4%  13.1 st
+pick_and_place              24     22  91.7%  14.3 st     23  95.8%  17.0 st
+pick_clean_then_place       31     31 100.0%  13.5 st     31 100.0%  16.4 st
+pick_cool_then_place        21     21 100.0%  13.1 st     21 100.0%  17.4 st
+pick_heat_then_place        23     22  95.7%  15.9 st     22  95.7%  17.7 st
+pick_two_obj_and_place      17     17 100.0%  13.1 st     17 100.0%  18.8 st
+all                        134    131  97.8%  13.3 st    131  97.8%  16.7 st

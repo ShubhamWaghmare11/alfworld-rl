@@ -1,0 +1,3 @@
+run                             success  invalid   repeat  loops/game  steps
+grpo_0shot                        97.8%     0.0%     0.0%         0.0   13.3
+grpo_s1_0shot                     97.8%     0.0%     0.0%         0.0   16.7

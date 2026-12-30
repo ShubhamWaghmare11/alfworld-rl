@@ -1,0 +1,8 @@
+task type                games            gigpo_0shot         gigpo_s1_0shot
+look_at_obj_in_light        18     18 100.0%   7.7 st     18 100.0%   9.4 st
+pick_and_place              24     23  95.8%   9.7 st     23  95.8%  10.4 st
+pick_clean_then_place       31     31 100.0%   9.7 st     30  96.8%  10.9 st
+pick_cool_then_place        21     21 100.0%   8.3 st     21 100.0%   8.0 st
+pick_heat_then_place        23     23 100.0%  11.3 st     22  95.7%  11.0 st
+pick_two_obj_and_place      17     17 100.0%  14.8 st     17 100.0%  12.1 st
+all                        134    133  99.3%  10.1 st    131  97.8%  10.3 st

@@ -1,0 +1,3 @@
+run                             success  invalid   repeat  loops/game  steps
+gigpo_0shot                       99.3%     0.0%     0.0%         0.0   10.1
+gigpo_s2_0shot                    99.3%     0.2%     0.0%         0.0    9.8

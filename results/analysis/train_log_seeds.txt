@@ -1,0 +1,86 @@
+
+share of steps with a nonzero advantage:
+iterations       gigpo  gigpo_s1  gigpo_s2      grpo   grpo_s1   grpo_s2  gigpo_g1
+0-29             0.799     0.805     0.795     0.594     0.626     0.584     0.567
+30-59            0.659     0.688     0.704     0.453     0.486     0.489     0.449
+60-89            0.619     0.579     0.611     0.288     0.331     0.369     0.341
+90-119           0.554     0.482     0.498     0.285     0.288     0.347     0.220
+120-149          0.471     0.500     0.417     0.230     0.198     0.254     0.178
+
+training success:
+iterations       gigpo  gigpo_s1  gigpo_s2      grpo   grpo_s1   grpo_s2  gigpo_g1
+0-29             0.942     0.943     0.949     0.937     0.915     0.930     0.940
+30-59            0.979     0.976     0.969     0.957     0.952     0.948     0.966
+60-89            0.965     0.969     0.964     0.978     0.963     0.970     0.964
+90-119           0.967     0.978     0.983     0.972     0.978     0.963     0.980
+120-149          0.976     0.971     0.986     0.961     0.982     0.980     0.980
+
+steps per training game:
+iterations       gigpo  gigpo_s1  gigpo_s2      grpo   grpo_s1   grpo_s2  gigpo_g1
+0-29            16.954    17.811    16.682    18.011    19.095    18.773    17.972
+30-59           11.532    11.987    12.172    15.904    17.346    17.226    16.156
+60-89           10.985    10.622    11.165    13.996    15.947    15.727    14.993
+90-119          10.843    10.111    10.075    13.536    14.974    14.575    12.747
+120-149         10.130    10.367     9.677    12.881    14.674    13.601    13.184
+
+KL to the SFT model:
+iterations       gigpo  gigpo_s1  gigpo_s2      grpo   grpo_s1   grpo_s2  gigpo_g1
+0-29             0.002     0.002     0.003     0.002     0.002     0.002     0.002
+30-59            0.023     0.024     0.022     0.012     0.010     0.009     0.010
+60-89            0.038     0.044     0.047     0.023     0.024     0.019     0.020
+90-119           0.051     0.063     0.064     0.031     0.036     0.033     0.029
+120-149          0.064     0.073     0.071     0.041     0.043     0.038     0.044
+
+iterations where every training game was won: count, median steps with a nonzero advantage, iterations with none
+  gigpo       48    595    0
+  gigpo_s1    52    517    0
+  gigpo_s2    49    497    0
+  grpo        28    111    6
+  grpo_s1     25    226    3
+  grpo_s2     20    314    4
+  gigpo_g1    29    143    9
+
+logged rollout + training time (the log-prob step and saving are not in these timers):
+  gigpo      4.48 h, 107 s per iteration
+  gigpo_s1   4.39 h, 105 s per iteration
+  gigpo_s2   4.29 h, 103 s per iteration
+  grpo       4.23 h, 102 s per iteration
+  grpo_s1    4.44 h, 107 s per iteration
+  grpo_s2    4.45 h, 107 s per iteration
+  gigpo_g1   4.08 h, 98 s per iteration
+
+first and last timestamp in the log (month-day, no timestamps from the last iterations in some logs):
+  gigpo      12-12 10:09:20  12-12 15:46:03
+  gigpo_s1   12-29 20:13:31  12-30 01:54:40
+  gigpo_s2   12-30 07:42:42  12-30 13:15:59
+  grpo       12-13 08:05:11  12-13 13:15:20
+  grpo_s1    12-29 14:16:37  12-29 20:07:36
+  grpo_s2    12-30 01:59:59  12-30 07:37:23
+  gigpo_g1   12-29 09:07:16  12-29 14:10:49
+
+first iterations (does the seed change anything?): success, steps, anchor groups, samples, iterations 0 to 3
+  gigpo      0.9297 17.9531 335 1916 | 0.8125 20.4922 459 2259 | 0.9219 20.6875 416 2394 | 0.8906 20.0000 455 2130
+  gigpo_s1   0.9297 17.9531 335 1916 | 0.8203 19.8516 449 2157 | 0.9062 19.6719 416 2220 | 0.9453 20.3047 452 2265
+  gigpo_s2   0.9297 17.9531 335 1916 | 0.8516 20.7812 470 2192 | 0.8594 16.7109 309 1813 | 0.9062 21.0078 441 2530
+  grpo       0.9297 17.9531 335 1491 | 0.9609 17.8516 331 1291 | 0.9062 19.4375 382 1823 | 0.8984 19.2266 437 1709
+  grpo_s1    0.9297 17.9531 335 1491 | 0.9766 16.8203 293 1197 | 0.9688 13.7344 283 759 | 0.9141 16.0547 355 1565
+  grpo_s2    0.9297 17.9531 335 1491 | 0.9531 17.4062 304 1127 | 0.9062 17.2734 389 1289 | 0.9375 20.2812 421 1808
+  gigpo_g1   0.9297 17.9531 335 1491 | 0.9609 17.3750 343 1374 | 0.9375 22.3828 456 1692 | 0.9062 17.6094 415 1632
+
+vllm seed warning in the logs:
+  gigpo      The global random seed is set to 0
+  gigpo_s1   The global random seed is set to 0
+  gigpo_s2   The global random seed is set to 0
+  grpo       The global random seed is set to 0
+  grpo_s1    The global random seed is set to 0
+  grpo_s2    The global random seed is set to 0
+  gigpo_g1   The global random seed is set to 0
+
+nonzero-advantage share over iterations 120-125 only (the README's 120+ row was made when GRPO had 126 iterations):
+  gigpo      0.494
+  gigpo_s1   0.483
+  gigpo_s2   0.476
+  grpo       0.272
+  grpo_s1    0.242
+  grpo_s2    0.324
+  gigpo_g1   0.180

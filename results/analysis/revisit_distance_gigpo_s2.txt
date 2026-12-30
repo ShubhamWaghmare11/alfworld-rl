@@ -1,0 +1,4 @@
+gigpo_0shot          lost:   23 revisits,  0.0% to a place still in the window, 100.0% to one that had dropped out
+gigpo_0shot          won:   97 revisits, 67.0% to a place still in the window, 33.0% to one that had dropped out
+gigpo_s2_0shot       lost:   33 revisits, 15.2% to a place still in the window, 84.8% to one that had dropped out
+gigpo_s2_0shot       won:  107 revisits, 74.8% to a place still in the window, 25.2% to one that had dropped out

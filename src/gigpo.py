@@ -46,10 +46,10 @@ def make_train_env(batch_size, max_steps):
 # ---------------------------------------------------------------- generation
 
 class VllmRollout:
-    def __init__(self, model_path, gpu_mem, max_new_tokens, temperature, max_model_len=4096):
+    def __init__(self, model_path, gpu_mem, max_new_tokens, temperature, seed=0, max_model_len=4096):
         from vllm import LLM, SamplingParams
         self.llm = LLM(model=model_path, dtype="bfloat16", gpu_memory_utilization=gpu_mem,
-                       max_model_len=max_model_len, enable_prefix_caching=True)
+                       max_model_len=max_model_len, enable_prefix_caching=True, seed=seed)
         self.sp = SamplingParams(temperature=temperature, max_tokens=max_new_tokens, logprobs=0,
                                  stop=["</action>"], include_stop_str_in_output=True)
 
@@ -316,15 +316,16 @@ def main():
     args = p.parse_args()
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    random.seed(args.seed)
-    torch.manual_seed(args.seed)
     device = args.device
     tok = AutoTokenizer.from_pretrained(args.model)
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
 
     gen = None
     if args.rollout == "vllm":  # first, so vllm takes its memory share before the training model
-        gen = VllmRollout(args.model, args.gpu_mem, args.max_new_tokens, args.temperature)
+        gen = VllmRollout(args.model, args.gpu_mem, args.max_new_tokens, args.temperature, args.seed)
+    # after vllm: it sets the global seed to 0 when it starts, which overwrote ours in the runs up to Dec 30
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
 
     model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch.float32).to(device)
     model.gradient_checkpointing_enable()

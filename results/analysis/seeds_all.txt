@@ -1,0 +1,42 @@
+run               success   steps  invalid   repeat  loops/game
+grpo               97.76%   13.31   0.000%   0.000%       0.000
+grpo_s1            97.76%   16.75   0.045%   0.045%       0.007
+grpo_s2            99.25%   13.10   0.000%   0.000%       0.000
+gigpo              99.25%   10.13   0.000%   0.000%       0.000
+gigpo_s1           97.76%   10.34   0.072%   0.000%       0.000
+gigpo_s2           99.25%    9.75   0.153%   0.000%       0.000
+gigpo_g1           99.25%   14.85   0.000%   0.000%       0.000
+
+over seeds 0, 1, 2 (std with n-1):
+GRPO mean          98.26%   14.38   0.015%   0.015%       0.002
+GRPO std            0.86%    2.05   0.026%   0.026%       0.004
+GiGPO mean         98.76%   10.08   0.075%   0.000%       0.000
+GiGPO std           0.86%    0.30   0.077%   0.000%       0.000
+
+steps on the 129 games every run won:
+  grpo       12.37
+  grpo_s1    15.85
+  grpo_s2    12.53
+  gigpo      9.48
+  gigpo_s1   9.35
+  gigpo_s2   9.21
+  gigpo_g1   14.27
+  GRPO mean 13.59 std 1.96
+  GiGPO mean 9.35 std 0.14
+
+games on those where the run in the row is faster / same / slower than the run in the column:
+                   gigpo      gigpo_s1      gigpo_s2
+grpo            23/21/85      24/24/81      15/28/86
+grpo_s1         20/8/101       25/8/96     11/16/102
+grpo_s2         23/18/88      29/16/84      15/20/94
+gigpo_g1        23/15/91      27/13/89      15/20/94
+
+actions per game on those games:
+                  go      take      open     close   examine      look inventory       use     clean      heat      cool     other
+grpo            7.25      1.14      0.84      0.47      0.01      1.00      0.00      0.13      0.23      0.17      0.16      0.98
+grpo_s1         8.96      1.14      1.74      1.32      0.01      1.00      0.00      0.13      0.23      0.18      0.16      0.98
+grpo_s2         7.22      1.13      0.95      0.57      0.00      1.00      0.00      0.13      0.23      0.17      0.16      0.97
+gigpo           4.98      1.15      0.51      0.15      0.00      1.00      0.00      0.13      0.23      0.18      0.16      0.98
+gigpo_s1        5.02      1.13      0.44      0.09      0.00      1.00      0.00      0.13      0.23      0.17      0.16      0.97
+gigpo_s2        4.81      1.13      0.47      0.12      0.01      1.00      0.00      0.13      0.23      0.17      0.16      0.97
+gigpo_g1        8.26      1.13      1.30      0.91      0.00      1.00      0.00      0.13      0.23      0.17      0.16      0.97

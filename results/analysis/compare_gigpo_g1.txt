@@ -1,0 +1,11 @@
+games failed by at least one run:
+
+game                                                          gigpo_0shot   grpo_0shot gigpo_g1_0sh
+pick_and_place_simple-Vase-None-Safe-219                         won   12     LOST  50     won   12
+pick_and_place_simple-Watch-None-Safe-219                        LOST  50     LOST  50     LOST  50
+pick_heat_then_place_in_recep-Mug-None-Cabinet-10                won   37     LOST  50     won   45
+
+steps on games every run won:
+  gigpo_0shot          9.6  (131 games)
+  grpo_0shot           12.5  (131 games)
+  gigpo_g1_0shot       14.4  (131 games)
