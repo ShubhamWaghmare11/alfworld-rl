@@ -19,10 +19,13 @@ All numbers: valid_unseen (134 games, rooms never seen in training), greedy deco
 | SFT + next-observation loss (0.1) | 93.3% | 2.2% | 0.9% | 0.1 | 19.6 |
 | SFT + next-observation loss (0.5) | 88.8% | 2.2% | 1.0% | 0.1 | 20.5 |
 | SFT without heat games (held out) | 89.6% | 2.4% | 1.0% | 0.2 | 22.3 |
-| SFT + GRPO, iter 150 | 97.8% | 0.0% | 0.0% | 0.0 | 13.3 |
+| SFT + GRPO, iter 150 (first run) | 97.8% | 0.0% | 0.0% | 0.0 | 13.3 |
 | SFT + GiGPO, iter 60 | 97.0% | | | | 11.7 |
 | SFT + GiGPO, iter 100 | 98.5% | | | | 9.8 |
-| **SFT + GiGPO, iter 150** | **99.3%** | 0.0% | 0.0% | 0.0 | **10.1** |
+| **SFT + GiGPO, iter 150 (first run)** | **99.3%** | 0.0% | 0.0% | 0.0 | **10.1** |
+| SFT + GRPO, 3 runs (mean ± std) | 98.3% ± 0.9 | 0.01% | 0.01% | 0.0 | 14.4 ± 2.0 |
+| SFT + GiGPO, 3 runs (mean ± std) | 98.8% ± 0.9 | 0.08% | 0.00% | 0.0 | 10.1 ± 0.3 |
+| SFT + GiGPO, gamma 1, iter 150 | 99.3% | 0.0% | 0.0% | 0.0 | 14.9 |
 
 Paper setting (valid_seen, 140 games, temperature 0.4), as GiGPO reports it:
 
@@ -58,21 +61,27 @@ repeat = steps that repeat the previous action. loops = invalid "go to X" while 
 
 This is not a like-for-like win over the GiGPO paper: they start from the instruct model with no demonstrations, we start from SFT on expert games with distilled reasoning. What RL adds on top of a strong SFT model here is mostly efficiency and getting rid of the loops.
 
-**GRPO gets the same success, GiGPO gets shorter games.** Same run, same seed and settings, step weight 0 (episode advantage only). Unseen: 97.8% vs 99.3% (2 games apart, within noise for one seed). Seen split at temperature 0.4: 100% vs 99.3%, the other way round. The step count is the consistent difference: 13.3 vs 10.1 on unseen, 11.0 vs 9.2 on seen. In the paper the gap is in success (72.8% vs 86.7%, starting without SFT); starting from a 93% SFT model it moves to efficiency.
+**GRPO gets the same success, GiGPO gets shorter games.** Same settings, step weight 0 (episode advantage only). Over 3 runs each, unseen success is 98.3% vs 98.8% (every run wins 131 or 133 of 134 games), and steps are 14.4 vs 10.1. Every GiGPO run is faster than every GRPO run (closest pair 10.3 vs 13.1). On the 129 games all seven RL runs won: GRPO 13.6 ± 2.0 steps, GiGPO 9.4 ± 0.1. The extra GRPO steps are walking: 7.2 to 9.0 `go to` actions per game against 4.8 to 5.0. Seen split at temperature 0.4 (first runs only): 100% vs 99.3%, 11.0 vs 9.2 steps. In the paper the gap is in success (72.8% vs 86.7%, starting without SFT); starting from a 93% SFT model it moves to efficiency.
 
 Why: once a model is good, most groups are 8 wins out of 8. All 8 get the same return, so the episode advantage is 0 and GRPO has nothing to learn from that game. It can't tell an 8-step win from a 20-step win. GiGPO's step advantage still compares actions taken from the same state, and with gamma 0.95 the action that wins sooner gets the higher return. From the training logs (share of steps with a nonzero advantage):
 
-| iterations | GiGPO | GRPO |
-|---|---|---|
-| 0-29 | 80% | 59% |
-| 60-89 | 62% | 29% |
-| 120+ | 47% | 27% |
+| iterations | GiGPO (3 runs) | GRPO (3 runs) | GiGPO, gamma 1 |
+|---|---|---|---|
+| 0-29 | 80-81% | 58-63% | 57% |
+| 30-59 | 66-70% | 45-49% | 45% |
+| 60-89 | 58-62% | 29-37% | 34% |
+| 90-119 | 48-55% | 28-35% | 22% |
+| 120-149 | 42-50% | 20-25% | 18% |
 
-On iterations where every training game was won, GiGPO still updated on at least 205 steps (median 579). GRPO had 19 such iterations in its first 126: 4 with no update at all and 11 more with under 200 steps (only the -0.1 invalid-action penalty can still separate two wins). Episode length follows the same split: GiGPO 17 → 10 steps over training, GRPO 18 → 13.
+On iterations where every training game was won, the median number of steps with a nonzero advantage is 497 to 595 for GiGPO and 111 to 314 for GRPO (only the -0.1 invalid-action penalty can still separate two wins). GRPO had 3 to 6 iterations per run with no update at all, GiGPO none.
 
-Step-level credit also got GiGPO to high success sooner (training success 98% vs 96% over iterations 30-59), but GRPO caught up. So the per-step credit that the paper argues for mainly speeds learning; when SFT has already removed most failures, what it leaves behind is shorter solutions.
+Step-level credit also got GiGPO to high success sooner (training success 98% vs 96% over iterations 30-59 in the first runs), but GRPO caught up. So the per-step credit that the paper argues for mainly speeds learning; when SFT has already removed most failures, what it leaves behind is shorter solutions.
 
-Caveats: one seed per method. The claim that the discount is what shortens the games is from the logs, not tested yet (see Next).
+**The discount is what shortens the games.** GiGPO with gamma = 1, everything else the same: 99.3% success, 14.9 steps. Success stays, the step saving is gone. It sits inside GRPO's range on every measure (14.3 steps on the 129 shared games, 8.3 `go to` per game) and is slower than normal GiGPO on 89 to 94 of those games. Without the discount, two wins from the same state get the same return whatever their length, so GiGPO has about as little to learn from as GRPO: 18% of steps with a nonzero advantage at the end of training (last column above), a median of 143 on all-win iterations, and 9 iterations with no update at all.
+
+So on this setup the gain is not step-level credit alone but step-level credit with a discount, which keeps a signal on groups where every rollout wins. Training games still got shorter with gamma = 1 (18.0 → 13.2 steps), as they did for GRPO (18.0 → 12.9): with a 50-step limit, a slower route fails more often, so RL prefers shorter routes even without a discount. The discount adds to that.
+
+Caveats: three runs per method and one with gamma = 1, all from the same SFT model and evaluated on the same 134 games. The runs are repeats, not separate seeds: vLLM reset the random seed to 0 at start-up, after ours was set, so all runs shared their first batch of games and diverged from iteration 1 through GPU non-determinism. The spread between runs may understate full seed variance. Fixed in `src/gigpo.py` after these runs. Per-run numbers: `results/analysis/report_seeds.md`.
 
 ## Behaviour analysis
 
@@ -208,8 +217,7 @@ Caveats: one seed, 23 heat games (several in the same room), and the held-out ru
 
 ## Next
 
-- GiGPO with gamma = 1. If the discount causes the shorter games, this should keep GiGPO's success but take about as many steps as GRPO. (`bash scripts/run_gigpo.sh gigpo_g1 150`)
-- More seeds for GRPO and GiGPO.
+- A second GiGPO run with gamma = 1, and repeat runs with the seed fix to measure seed variance properly.
 - Train with a memory of where the agent has been (a "places already checked" line, or a longer history) and see whether the remaining loops go away. Adding history only at test time didn't do it.
 - Why the revisit information isn't used: a probe at the moment of choosing, and an intervention along the "visited" direction.
 - Hold out other task types, especially ones without a close neighbour in training (the two-object or lamp tasks).
@@ -232,6 +240,9 @@ bash scripts/run_gigpo.sh smoke        # checks the vllm weight swap, times one 
 bash scripts/run_gigpo.sh gigpo 150
 bash scripts/run_gigpo.sh grpo 150
 bash scripts/run_gigpo.sh gigpo_g1 150     # gamma = 1
+bash scripts/run_gigpo.sh grpo 150 1       # another run, saved as grpo_s1
+python scripts/seeds.py                   # table over all RL runs
+python scripts/train_log.py LOG_FOLDER gigpo gigpo_s1 gigpo_s2 grpo grpo_s1 grpo_s2 gigpo_g1   # advantage shares from the training logs
 python -m src.eval --model checkpoints/grpo/iter_0150 --split seen --temperature 0.4 --history_k 10 --run_name grpo_seen_t04
 bash scripts/run_history_eval.sh 50     # SFT, GRPO, GiGPO with 50 steps of history
 bash scripts/run_forgetting.sh          # MMLU, GSM8K, IFEval for base, SFT, GRPO, GiGPO (pip install "lm_eval[ifeval]")

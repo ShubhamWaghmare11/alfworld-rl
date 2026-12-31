@@ -150,10 +150,21 @@ Run from a written task list with the same scripts; report in results/analysis/r
 
 Cost about $1.75 (2.5 hours on an RTX A6000). Two out-of-memory warnings in training logs were allocator retries, not failures; 48 GB is close to the limit.
 
+## Dec 29-30: repeat runs and GiGPO with gamma = 1 (A100 PCIe)
+
+Five runs, 150 iterations each, back to back: GiGPO with gamma = 1, two more GRPO runs, two more GiGPO runs. 28 h 15 min, no failures or restarts. Report in results/analysis/report_seeds.md.
+
+**Does the first-run picture hold?** Yes. Success 98.3% (GRPO) vs 98.8% (GiGPO) over 3 runs, every run 131 or 133 wins. Steps 14.4 ± 2.0 vs 10.1 ± 0.3, every GiGPO run faster than every GRPO run. GRPO's step count varies a lot between runs (13.1 to 16.7), GiGPO's hardly at all.
+
+**Gamma = 1.** Expected: same success as GiGPO, steps like GRPO. Got 99.3%, 14.9 steps, inside the GRPO range on every measure. Share of steps with a nonzero advantage at the end of training: GiGPO 42-50%, GRPO 20-25%, gamma 1 18%; gamma 1 had 9 iterations with no update, GiGPO none. Concluded: the step saving comes from the discount inside the step advantage, which keeps a signal on all-win groups. Training games still got shorter with gamma 1 (18.0 → 13.2), as with GRPO, probably because slow routes hit the 50-step limit more often.
+
+**Correction.** The README said 27% nonzero advantage for GRPO at 120+. That came from the log before the run had finished; over iterations 120-149 it is 23%.
+
+**Seed bug.** All seven runs have identical numbers at iteration 0. vLLM sets the global seed to 0 when it starts, and our seed was set before it started. The runs diverge from iteration 1 (GPU non-determinism changes the rollouts, then the random state that picks games), so they are real repeats with different final models, but not separate seeds, and the spread may understate seed variance. Calling them "3 runs". Fixed in src/gigpo.py: seed set after vLLM starts and passed to vLLM. The fix is untested (needs a GPU); check that iteration 0 differs between seeds next time.
+
 ## Open
 
-- GiGPO with gamma = 1 (is the discount what shortens the games).
-- More seeds for GRPO and GiGPO.
+- A second gamma = 1 run, and repeat runs with the seed fix.
 - Train with a longer history or a "places already checked" memory and see whether the loops go away.
 - Why the revisit information isn't used: a probe at decision time (does the state before acting predict a revisit?), and an intervention along the "visited" direction.
 - Hold out other task types, especially ones without a close neighbour (two-object, lamp).
